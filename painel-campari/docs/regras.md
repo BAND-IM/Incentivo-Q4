@@ -1,7 +1,10 @@
-# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.19 (22/12/2026)
+# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.20 (28/12/2026)
 
 Fonte de verdade do painel Campari Club (`painel-campari/docs/regras.md`). Itens marcados com ⚠️ são
 interpretações a confirmar (seção 10): use-os como estão descritos e sinalize no painel; não decida.
+
+**v1.20 (28/12/2026):** **incentivo encerrado** (seção 12). Só contam as vendas até **24/12/2026**: dezembro passa a sair de
+um arquivo travado, e o painel mostra só a mensagem de encerramento até o resultado final. Nenhuma fórmula muda.
 
 **v1.19 (22/12/2026):** **rota virtual fora da lista do Consultor** (seção 1). A rota sem vendedor, atendida só pelo
 supervisor, que a API publica como `normal`, passa a ser tratada como `virtual`: sai da lista e continua somando na
@@ -338,3 +341,21 @@ previsão 12/11/2026.
 ## 11. Intencionalmente fora deste arquivo
 
 Orçamento, custo dos prêmios e valores de premiação.
+
+## 12. Encerramento (decisão de 28/12/2026)
+
+- **Vendas que contam:** até **24/12/2026**, inclusive. Venda de 25/12 em diante não entra no volume de Aperitivo nem na
+  cobertura de Skyy.
+- **Tela:** o link mostra só "Incentivo Encerrado - Resultado após o fechamento oficial das notas", sem ranking e sem ler a API.
+- **Onde fica a trava:** `frontend/campari-corte-202612.json` (formato do `fechado/AAAAMM.json`, só com Aperitivo e Skyy). Com
+  ele, dezembro nunca vem da API nem do `fechado/202612.json`, que continuam somando as vendas até 31/12 para o Desafio Q4.
+- **De onde saiu:** Real publicado em 28/12/2026 07:00 (commit `0a84a0c`), igual rota a rota ao de 26/12/2026 13:40, a 1ª
+  publicação de dezembro depois do dia 24. Entre as duas não entrou venda. Total Band: Aperitivo 152.314,3 (meta 69.980,5); cobertura
+  de Skyy 1.302 (meta 1.500).
+- **Meta:** a de dezembro inteiro, sem proporcionalizar pelo corte.
+- **SV:** no corte, como em todo mês fechado, o SV é a soma das rotas já arredondadas em 1 casa; o % pode variar na 2ª casa em
+  relação à API do mês aberto. Conferido em 28/12/2026: mesma ordem e mesmos selos nos três rankings.
+- ⚠️ **Falta para o resultado final:** nota de até 24/12 cancelada ou retornada depois de 28/12 **não** sai sozinha do arquivo.
+  Depois do fechamento oficial, o arquivo precisa ser refeito só com as notas de até 24/12 e o status final delas. Só então
+  `ENCERRAMENTO.telaFechada` (adaptador) vira `false`. Se isso for em janeiro, conferir também a coluna Dez: ela depende de
+  dezembro ser o mês de referência da API.
