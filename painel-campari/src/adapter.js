@@ -46,6 +46,24 @@ const CONFIG = {
 };
 
 /*
+ * Encerramento do incentivo (28/12/2026; regras v1.20, seção 12): só contam as vendas até 24/12/2026.
+ *   - `telaFechada`: true = a página mostra só `mensagem` e não carrega nem calcula nada. Para reabrir com o
+ *     resultado final: false, depois do fechamento oficial das notas, e rodar o build;
+ *   - `corte`: o mês do corte sai SEMPRE deste arquivo (volume e cobertura), nunca da API nem do
+ *     fechado/AAAAMM.json, que continuam somando as vendas de depois de 24/12. Mesmo formato do fechado.
+ */
+const ENCERRAMENTO = {
+  telaFechada: true,
+  mensagem: 'Incentivo Encerrado - Resultado após o fechamento oficial das notas',
+  corte: { anomes: '202612', vendasAte: '2026-12-24', arquivo: './campari-corte-202612.json' },
+};
+/** CONFIG com o corte do encerramento: é o que a tela passa a `carregarRanking`. */
+const configComCorte = (cfg, enc) => Object.assign({}, cfg || CONFIG, { corte: (enc || ENCERRAMENTO).corte });
+/** Mês do corte -> fonte 'fechado' no arquivo do corte; outro mês, ou cfg sem `corte`: null. */
+const fonteDoCorte = (cfg, mes, anomes) => (cfg.corte && cfg.corte.anomes === anomes
+  ? { mes, anomes, fonte: 'fechado', arquivo: cfg.corte.arquivo, motivo: null, corte: true } : null);
+
+/*
  * Acha os produtos do incentivo em index.json -> produtos. Um produto casa com um papel quando é extra
  * (`extra: true`) e o seu `agrupadores` é exatamente [nome do CONFIG] (um único agrupador, grafia exata).
  * Devolve { ok, ids: {aperitivo, skyy}, motivos: [...] }; ok só quando os dois foram achados sem ambiguidade.
@@ -294,6 +312,8 @@ function fontesDosMeses(index, cfg) {
   return cfg.meses.map((mes) => {
     const anomes = anomesDe(cfg.ano, mes);
     if (anomes > ref) return { mes, anomes, fonte: 'futuro', arquivo: null, motivo: null };
+    const doCorte = fonteDoCorte(cfg, mes, anomes);
+    if (doCorte) return doCorte;
     if (anomes < ref || fech) {
       const item = lista.find((x) => x && x.anomes === anomes);
       if (item && typeof item.arquivo === 'string') return { mes, anomes, fonte: 'fechado', arquivo: item.arquivo, motivo: null };
@@ -319,6 +339,8 @@ function fontesDaCobertura(index, cfg) {
   return cfg.meses.map((mes) => {
     const anomes = anomesDe(cfg.ano, mes);
     if (anomes > ref) return { mes, anomes, fonte: 'futuro', arquivo: null, motivo: null, fechamento: false };
+    const doCorte = fonteDoCorte(cfg, mes, anomes);
+    if (doCorte) return Object.assign(doCorte, { fechamento: false });
     if (anomes === ref) return { mes, anomes, fonte: 'api', arquivo: null, motivo: null, fechamento: fech };
     const item = lista.find((x) => x && x.anomes === anomes);
     return { mes, anomes, fonte: 'fechado', fechamento: false, motivo: null,
@@ -838,8 +860,8 @@ async function carregarRanking(base, opcoes) {
   const cfg = opcoes.cfg || CONFIG;
   base = base || cfg.api;
   const fetchFn = opcoes.fetchFn || (typeof fetch === 'function' ? fetch : null);
-  const ler = async (caminho) => {
-    const r = await fetchFn(base + caminho, { cache: 'no-cache' });
+  const ler = async (caminho, foraDaApi) => {
+    const r = await fetchFn((foraDaApi ? '' : base) + caminho, { cache: 'no-cache' });
     if (!r || r.status !== 200) throw new Error(`${caminho}: HTTP ${r ? r.status : '?'}`);
     return r.json();
   };
@@ -859,7 +881,7 @@ async function carregarRanking(base, opcoes) {
   const fechados = {};
   for (const f of fontesDosMeses(index, cfg)) {
     if (f.fonte !== 'fechado') continue;
-    try { fechados[f.anomes] = await ler(f.arquivo); } catch (e) { fechados[f.anomes] = e; }
+    try { fechados[f.anomes] = await ler(f.arquivo, f.corte); } catch (e) { fechados[f.anomes] = e; }
   }
   const ajustes = await lerAjustes(fetchFn, cfg);
   return montarDados({ index, gerencias, resumo, fechados, base: opcoes.baseCanais, ajustes }, cfg, opcoes.motor);
@@ -1206,7 +1228,7 @@ function alertasDaTela(dados, cfg, motor) {
 }
 
 if (typeof module === 'object' && module.exports) {
-  module.exports = { CONFIG, localizarProdutos, carregarDados, fontesDosMeses, fontesDaCobertura, coberturaDoFechado,
+  module.exports = { CONFIG, ENCERRAMENTO, configComCorte, localizarProdutos, carregarDados, fontesDosMeses, fontesDaCobertura, coberturaDoFechado,
                      lerFechado, gruposDoRankingGC, tabelaDaLinha, montarDados, carregarRanking, lerAjustes,
                      ajustesDeCanal, rotasSoNaSupervisaoDoAjuste, trocasDoAjuste, mapaCanal,
                      canaisDosSVs, validarCanalRota, svNome,

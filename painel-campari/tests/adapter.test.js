@@ -2753,3 +2753,67 @@ test('rotasSoNaSupervisao: lerAjustes lê a lista do ajustes.json publicado', as
   assert.deepEqual([a.soNaSupervisao, a.avisos], [['X12'], []]);
   assert.deepEqual((await A.lerAjustes(async () => resposta(404, null))).soNaSupervisao, []);
 });
+
+// ── encerramento (28/12/2026, regras v1.20, seção 12): vendas até 24/12 e tela só com a mensagem ──
+const CORTE = path.join(__dirname, '..', '..', 'frontend', 'campari-corte-202612.json');
+const idxCorte = (anomes, fechamento) => ({ mes_referencia: { anomes, fechamento: fechamento === true },
+  fechados: ['202610', '202611', '202612'].map((a) => ({ anomes: a, arquivo: `fechado/${a}.json` })) });
+
+test('encerramento: dezembro sai sempre do arquivo do corte, no mês aberto, no fechamento e depois da virada', () => {
+  const cfg = A.configComCorte();
+  for (const index of [idxCorte('202612'), idxCorte('202612', true), idxCorte('202701')]) {
+    for (const fontes of [A.fontesDosMeses(index, cfg), A.fontesDaCobertura(index, cfg)]) {
+      assert.deepEqual(fontes.map((f) => [f.fonte, f.arquivo]), [['fechado', 'fechado/202610.json'],
+        ['fechado', 'fechado/202611.json'], ['fechado', './campari-corte-202612.json']]);
+    }
+  }
+  // sem o corte na configuração nada muda, e o corte não adianta dezembro
+  assert.equal(A.fontesDosMeses(idxCorte('202612'))[2].fonte, 'api');
+  assert.equal(A.fontesDosMeses(idxCorte('202611'), cfg)[2].fonte, 'futuro');
+});
+
+test('encerramento: carregarRanking usa o corte e ignora a venda que a API somar depois dele', async () => {
+  const bloco = (n) => ({ meta: 100, realizado: n, online_hoje: 5, meta_dia: 1, cobertura: { meta: 10, realizado: n, online_hoje: 1 } });
+  const prods = (n) => ({ ap: bloco(n), sk: bloco(n) });
+  const par = (n) => ({ ap: [100, n], sk: [10, n] });
+  const fechado = (anomes, n) => ({ anomes, simulado: false, campos: ['rota', 'gerencia', 'supervisao', 'produtos', 'cobertura'],
+    campos_produto: ['meta', 'realizado'], totais: { empresa: par(n), gerencias: { G1: par(n) } },
+    totais_cobertura: { empresa: par(n), gerencias: { G1: par(n) } }, rotas: [['X11', 'G1', 'SV.G1.1', par(n), par(n)]] });
+  const arquivos = {
+    './api/v1/index.json': Object.assign(idxCorte('202612'), { gerencias: [{ id: 'G1', arquivo: 'gerencias/G1.json' }],
+      produtos: [{ id: 'ap', extra: true, agrupadores: ['Aperitivo'] }, { id: 'sk', extra: true, agrupadores: ['Skyy'] }] }),
+    './api/v1/gerencias/G1.json': { gerencia: { id: 'G1' }, produtos: prods(999), supervisoes: [{ id: 'SV.G1.1', produtos: prods(999) }],
+      rotas: [{ id: 'X11', supervisao: 'SV.G1.1', tipo: 'normal', produtos: prods(999) }] },
+    './api/v1/resumo.json': { empresa: { produtos: prods(999) } },
+    './api/v1/fechado/202610.json': fechado('202610', 50), './api/v1/fechado/202611.json': fechado('202611', 60),
+    './campari-corte-202612.json': fechado('202612', 70),
+  };
+  const d = await A.carregarRanking(null, { cfg: A.configComCorte(), baseCanais: { rotas: [{ rota: 'X11', canal: 'Mista' }] },
+    fetchFn: async (u) => (arquivos[u] ? resposta(200, arquivos[u]) : resposta(404, null)) });
+  assert.equal(d.ok, true);
+  for (const l of [d.gc[0], d.svMista[0], d.rotas[0], d.totalBand]) {
+    assert.deepEqual([l.meses[2].real, l.meses[2].online, l.cobertura[2].real, l.cobertura[2].online], [70, 0, 70, 0]);
+  }
+});
+
+test('encerramento: o arquivo do corte é lido pelo adaptador e as rotas fecham com os totais', () => {
+  const f = JSON.parse(fs.readFileSync(CORTE, 'utf8')), c = A.ENCERRAMENTO.corte;
+  assert.deepEqual([f.anomes, f.corte.vendas_ate], [c.anomes, c.vendasAte]);
+  assert.equal(path.basename(c.arquivo), path.basename(CORTE));
+  const v = A.lerFechado(f, '202612', 'aperitivos'), k = A.coberturaDoFechado(f, '202612', 'skyy');
+  assert.deepEqual([v.empresa.meta, v.empresa.real, k.empresa.meta, k.empresa.real], [69980.5, 152314.3, 1500, 1302]);
+  const soma = (vs, m) => vs.reduce((s, x) => s + ((x && x[m]) || 0), 0);
+  assert.ok(Math.abs(soma(Object.values(v.sv), 'real') - v.empresa.real) < 0.05 * f.rotas.length);
+  assert.equal(soma(Object.values(k.sv), 'real'), k.empresa.real);
+  assert.equal(soma(Object.values(k.gc), 'real'), k.empresa.real);
+});
+
+test('encerramento: a tela mostra só a mensagem e para antes de ler a API', () => {
+  assert.equal(A.ENCERRAMENTO.telaFechada, true);
+  assert.equal(A.ENCERRAMENTO.mensagem, 'Incentivo Encerrado - Resultado após o fechamento oficial das notas');
+  for (const texto of [TPL, fs.readFileSync(GERADO, 'utf8')]) {
+    const para = texto.indexOf('if(ENCERRAMENTO.telaFechada)'), carga = texto.indexOf('await carregarRanking(');
+    assert.ok(para > 0 && carga > para);
+    assert.match(texto.slice(para, carga), /classList\.add\('fechado'\); return; \}/);
+  }
+});

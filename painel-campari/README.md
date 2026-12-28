@@ -10,6 +10,12 @@ Regras: [`docs/regras.md`](docs/regras.md) (v1.17, 16/11/2026). Itens ⚠️ sã
 segue o que elas descrevem e **não decide** por conta própria. Desde a v1.12 elas ficam só no documento de regras
 (seção 10) e no checklist do PR — **a tela não mostra pendência nem premissa**, só alerta de dado.
 
+## Encerrado em 24/12/2026 (28/12/2026, regras v1.20, seção 12)
+
+A página mostra só a mensagem de encerramento (`ENCERRAMENTO` em `src/adapter.js`) e dezembro está travado em
+`frontend/campari-corte-202612.json`. Para reabrir: refazer o arquivo com o fechamento oficial das notas, pôr
+`telaFechada: false`, rodar o build e os testes.
+
 ## Estado: etapa 4Q — troca de SV em outubro (v1.17)
 
 - **Etapa 1 (esqueleto):** lê `./api/v1/index.json` e acha os dois produtos do incentivo pelo campo `agrupadores`
@@ -281,7 +287,7 @@ painel-campari/
 # monta o HTML único (comite frontend/campari-club.html junto com a fonte)
 python painel-campari/scripts/build.py
 
-# testes do painel — 288 testes (85 do motor, 203 do adaptador); precisa de Node 18+
+# testes do painel — 292 testes (85 do motor, 207 do adaptador); precisa de Node 18+
 node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js
 
 # site local, como no Pages: http://localhost:8000/campari-club.html

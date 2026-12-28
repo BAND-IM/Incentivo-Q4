@@ -122,6 +122,7 @@ publicada como JSONs estáticos no GitHub Pages, mais o **painel Desafio Q4**, q
 | `painel-campari/docs/regras.md` | **fonte de verdade das regras do Campari Club** | pessoas (PR) |
 | `painel-campari/tests/` | testes do motor e do adaptador do Campari Club | pessoas (PR) |
 | `frontend/campari-club.html` | painel Campari Club pronto | **gerado** por `painel-campari/scripts/build.py` |
+| `frontend/campari-corte-202612.json` | dezembro do Campari Club travado nas vendas até 24/12/2026 (formato do `fechado/`) | pessoas (PR), só no fechamento oficial |
 | `frontend/ajustes.json` | ajustes do admin (pilares, missões do mês, canais, confrontos, agrupadores, flash de vendas fechado, **`trocasSV`**: trocas de apuração entre supervisões, **`rotasSoNaSupervisao`**: rotas virtuais sem linha própria) e a chave `campari` do Campari Club (troca de SV) | só por **PR**: do botão da Administração do Q4; `trocasSV` e a chave `campari`, editadas à mão no PR (`rotasSoNaSupervisao` também) |
 | `.github/workflows/` | `atualizar-dados.yml`, `deploy-pages.yml`, `testes.yml` | pessoas (PR) |
 
@@ -139,7 +140,7 @@ Desde 23/11/2026 ela traz também o **quadro de pontuação da Band** (faixas no
 # testes do painel — 263 testes (64 do motor, 199 do adaptador); precisa de Node 18+
 node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js
 
-# testes do painel Campari Club — 288 testes (85 do motor, 203 do adaptador)
+# testes do painel Campari Club — 292 testes (85 do motor, 207 do adaptador)
 node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js
 
 # testes do back-end — 307 testes, sem rede (Datasphere falso e simulado)
@@ -419,7 +420,11 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
   atrás do %, com o tier vindo de `motor.faixaPontos` (o `% Refri` continua sem quadradinho). A linha TOTAL deixou de
   ter paleta própria e usa a `.trow.gtot` compartilhada. Nenhum número da tabela mudou.
 
-### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.19 de 22/12/2026)
+### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.20 de 28/12/2026)
+
+- **Encerrado (28/12/2026; regras v1.20, seção 12):** só contam as vendas até 24/12/2026. `ENCERRAMENTO` (adaptador) fecha a
+  tela, que mostra só a mensagem e não lê a API, e manda dezembro sair sempre de `frontend/campari-corte-202612.json`, nunca da
+  API nem do `fechado/202612.json`. Reabrir (`telaFechada: false`) só com o arquivo refeito depois do fechamento das notas.
 
 - **Motor único, como no Q4:** % do mês, trava, soma, ordem, posição, gatilho, mínimo de volume, posição oficial,
   status e meta dia de cobertura só em `painel-campari/src/motor.js`. O adaptador lê a API e entrega; a tela só lê o resultado.
@@ -864,7 +869,7 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
 2. `python painel-q4/scripts/build.py` e `python painel-campari/scripts/build.py` rodados, e `git diff --stat` mostra só a
    mudança esperada.
 3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 263 passando; e
-   `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 288 passando.
+   `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 292 passando.
 4. `cd backend && python -m unittest discover -s tests -t .` — 307 passando.
 5. Painel aberto (`servir.py`) sem erro novo no console.
 6. O diff **não** contém `api/v1/` nem `frontend/ajustes.json` (exceção: PR que muda de propósito a chave `campari`,

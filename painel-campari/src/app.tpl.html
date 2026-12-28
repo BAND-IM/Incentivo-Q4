@@ -293,6 +293,12 @@ button{cursor:pointer}
 .foot{position:absolute;left:60px;right:60px;bottom:10px;font-size:14px;font-weight:500;line-height:1.25;color:var(--muted);display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
 .foot #rod{flex:none;text-align:right}
 .vazio{margin:auto;text-align:center;font-size:20px;color:var(--muted);padding:40px}
+
+/* Encerramento (regras v1.20, seção 12): só a arte do fundo e a mensagem. */
+.encerrado{position:absolute;left:0;right:0;top:148px;bottom:0;display:none;align-items:center;justify-content:center;padding:0 160px}
+.encerrado p{padding:56px 80px;border-radius:24px;background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--red);font-family:var(--cond);font-weight:800;font-size:64px;line-height:1.2;text-align:center;text-wrap:balance}
+#stage.fechado .encerrado{display:flex}
+#stage.fechado .nav,#stage.fechado .info,#stage.fechado .faixa,#stage.fechado .view,#stage.fechado .foot{display:none}
 </style>
 </head>
 <body>
@@ -312,6 +318,8 @@ button{cursor:pointer}
   <section class="view" id="v-rt" aria-label="Consultor"></section>
   <section class="view" id="v-det" aria-label="Detalhe do mês"></section>
   <section class="view" id="v-regras" aria-label="Regras do incentivo"><div class="rg" id="rgbd"></div></section>
+
+  <div class="encerrado" role="status"><p id="encerrado"></p></div>
 
   <div class="foot"><span id="rodesq"></span><span id="rod"></span></div>
 </div>
@@ -335,6 +343,9 @@ function fit(){ const p=escalaDoPalco(innerWidth, innerHeight), sg=$('stage');
   sg.style.setProperty('--s', p.escala); sg.style.width=p.largura+'px'; sg.style.height=p.altura+'px'; }
 fit(); addEventListener('resize', fit);
 
+/* Encerramento (regras v1.20, seção 12): a página para aqui, sem ler a API nem calcular nada. */
+if(ENCERRAMENTO.telaFechada){ $('encerrado').textContent=ENCERRAMENTO.mensagem; $('stage').classList.add('fechado'); return; }
+
 const ABAS = [
   { id:'gc', nome:'Ranking GC' }, { id:'sv', nome:'Supervisão' }, { id:'rt', nome:'Consultor' },
   { id:'det', nome:'Detalhe do mês' }, { id:'regras', nome:'Regras' },
@@ -343,7 +354,7 @@ const NIVEL = { gc:'gc', Mista:'svMista', Segmentada:'svSegmentada' };
 /* rótulo de cada nível de ranking (texto, não regra); o limite vem de R.premiadas */
 const NOME_NIVEL = { gc:'GC', svMista:'SV Mista', svSegmentada:'SV Segmentada' };
 
-const D = await carregarRanking(CONFIG.api);
+const D = await carregarRanking(CONFIG.api, { cfg: configComCorte() });
 const SEL = mesesDoSeletor(D);
 const FIL = filtrosDoPainel(D);
 /* Mês VIGENTE = o mês de referência da API (SEL.referencia, do adaptador), nunca o escolhido no seletor: o
