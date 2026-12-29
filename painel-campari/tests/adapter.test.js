@@ -2785,6 +2785,15 @@ test('encerramento: carregarRanking usa o corte e ignora a venda que a API somar
   const d = await A.carregarRanking(null, { cfg: A.configComCorte(), baseCanais: { rotas: [{ rota: 'X11', canal: 'Mista' }] },
     fetchFn: async (u) => (arquivos[u] ? resposta(200, arquivos[u]) : resposta(404, null)) });
   assert.equal(d.ok, true);
+  // depois da virada da API, dezembro continua sendo o mês vigente (coluna Dez, % Nov e quadradinho)
+  arquivos['./api/v1/index.json'].mes_referencia = { anomes: '202701', fechamento: false };
+  arquivos['./campari-corte-202612.json'].atualizado_em = '2027-01-05T10:00:00';
+  const jan = await A.carregarRanking(null, { cfg: A.configComCorte(), baseCanais: { rotas: [{ rota: 'X11', canal: 'Mista' }] },
+    fetchFn: async (u) => (arquivos[u] ? resposta(200, arquivos[u]) : resposta(404, null)) });
+  assert.deepEqual([A.mesesDoSeletor(jan).referencia, A.mesesDoSeletor(jan).padrao, jan.mesGatilho, jan.atualizadoEm, jan.calendario],
+    [12, 12, 12, '2027-01-05T10:00:00', null]);
+  assert.deepEqual(jan.gc, d.gc);
+  assert.ok(A.alertasDaTela(jan).some((x) => x.titulo === 'Dezembro em prévia' && /pedidos lançados até 24\/12\/2026/.test(x.texto)));
   for (const l of [d.gc[0], d.svMista[0], d.rotas[0], d.totalBand]) {
     assert.deepEqual([l.meses[2].real, l.meses[2].online, l.cobertura[2].real, l.cobertura[2].online], [70, 0, 70, 0]);
   }
@@ -2795,19 +2804,22 @@ test('encerramento: o arquivo do corte é lido pelo adaptador e as rotas fecham 
   assert.deepEqual([f.anomes, f.corte.vendas_ate], [c.anomes, c.vendasAte]);
   assert.equal(path.basename(c.arquivo), path.basename(CORTE));
   const v = A.lerFechado(f, '202612', 'aperitivos'), k = A.coberturaDoFechado(f, '202612', 'skyy');
-  assert.deepEqual([v.empresa.meta, v.empresa.real, k.empresa.meta, k.empresa.real], [69980.5, 152314.3, 1500, 1302]);
+  assert.deepEqual([v.empresa.meta, k.empresa.meta], [69980.5, 1500]);   // o Real muda com o status das notas; a meta, não
+  assert.ok(v.empresa.real > 0 && k.empresa.real > 0);
   const soma = (vs, m) => vs.reduce((s, x) => s + ((x && x[m]) || 0), 0);
   assert.ok(Math.abs(soma(Object.values(v.sv), 'real') - v.empresa.real) < 0.05 * f.rotas.length);
   assert.equal(soma(Object.values(k.sv), 'real'), k.empresa.real);
   assert.equal(soma(Object.values(k.gc), 'real'), k.empresa.real);
 });
 
-test('encerramento: a tela mostra só a mensagem e para antes de ler a API', () => {
-  assert.equal(A.ENCERRAMENTO.telaFechada, true);
+test('encerramento: o painel fica visível e navegável, com a mensagem por cima', () => {
+  assert.equal(A.ENCERRAMENTO.aviso, true);
   assert.equal(A.ENCERRAMENTO.mensagem, 'Incentivo Encerrado - Resultado após o fechamento oficial das notas');
   for (const texto of [TPL, fs.readFileSync(GERADO, 'utf8')]) {
-    const para = texto.indexOf('if(ENCERRAMENTO.telaFechada)'), carga = texto.indexOf('await carregarRanking(');
-    assert.ok(para > 0 && carga > para);
-    assert.match(texto.slice(para, carga), /classList\.add\('fechado'\); return; \}/);
+    const aviso = texto.indexOf('if(ENCERRAMENTO.aviso)'), carga = texto.indexOf('await carregarRanking(');
+    assert.ok(aviso > 0 && carga > aviso);
+    assert.doesNotMatch(texto.slice(aviso, carga), /return;/);          // a carga roda com o aviso ligado
+    assert.match(texto, /\.encerrado\{[^}]*pointer-events:none/);
+    assert.doesNotMatch(texto, /#stage\.fechado \.view/);              // nada do painel é escondido
   }
 });

@@ -47,16 +47,20 @@ const CONFIG = {
 
 /*
  * Encerramento do incentivo (28/12/2026; regras v1.20, seção 12): só contam as vendas até 24/12/2026.
- *   - `telaFechada`: true = a página mostra só `mensagem` e não carrega nem calcula nada. Para reabrir com o
- *     resultado final: false, depois do fechamento oficial das notas, e rodar o build;
+ *   - `aviso`: true = o painel aparece inteiro e navegável, com um véu e a `mensagem` por cima (regras v1.22).
+ *     Para tirar o aviso com o resultado final: false e rodar o build;
  *   - `corte`: o mês do corte sai SEMPRE deste arquivo (volume e cobertura), nunca da API nem do
- *     fechado/AAAAMM.json, que continuam somando as vendas de depois de 24/12. Mesmo formato do fechado.
+ *     fechado/AAAAMM.json, que continuam somando as vendas de depois de 24/12. Mesmo formato do fechado. Desde a
+ *     v1.22 o workflow o regrava com os pedidos até 24/12 e o status de hoje das notas, até todas fecharem
+ *     (backend/scripts/atualizar_corte_campari.py). Ele também é o mês vigente e o "Dados de" da tela.
  */
 const ENCERRAMENTO = {
-  telaFechada: true,
+  aviso: true,
   mensagem: 'Incentivo Encerrado - Resultado após o fechamento oficial das notas',
   corte: { anomes: '202612', vendasAte: '2026-12-24', arquivo: './campari-corte-202612.json' },
 };
+/** '2026-12-24' -> '24/12/2026'. */
+const dataBr = (iso) => String(iso).split('-').reverse().join('/');
 /** CONFIG com o corte do encerramento: é o que a tela passa a `carregarRanking`. */
 const configComCorte = (cfg, enc) => Object.assign({}, cfg || CONFIG, { corte: (enc || ENCERRAMENTO).corte });
 /** Mês do corte -> fonte 'fechado' no arquivo do corte; outro mês, ou cfg sem `corte`: null. */
@@ -561,8 +565,14 @@ function montarDados(entrada, cfg, motor) {
   const base = entrada.base || BaseCanaisAqui();
   const ajustes = Object.assign({ canais: {}, canaisSV: {}, trocas: [], soNaSupervisao: [], avisos: [] }, entrada.ajustes || {});
   const produtos = localizarProdutos(index, cfg);
-  const comum = { mesReferencia: index.mes_referencia || null, calendario: index.calendario || null,
-                  atualizadoEm: index.atualizado_em || null, simulado: index.simulado === true, produtos };
+  // Encerrado (v1.22): o mês vigente é o do corte, inclusive depois da virada da API, e a hora é a do arquivo dele
+  const doCorte = cfg.corte ? (entrada.fechados || {})[cfg.corte.anomes] : null;
+  const corte = ehObjeto(doCorte) && !(doCorte instanceof Error)
+    ? { vendasAte: cfg.corte.vendasAte, atualizadoEm: doCorte.atualizado_em || null,
+        notasFechadas: (doCorte.corte || {}).notas_fechadas === true } : null;
+  const comum = { corte, mesReferencia: corte ? { anomes: cfg.corte.anomes, rotulo: doCorte.rotulo || null } : index.mes_referencia || null,
+                  calendario: corte ? null : index.calendario || null,
+                  atualizadoEm: corte ? corte.atualizadoEm : index.atualizado_em || null, simulado: index.simulado === true, produtos };
   if (!produtos.ok) {
     return Object.assign({ ok: false, erro: 'Produtos do Campari ainda não publicados (' + produtos.motivos.join('; ') + ')',
                            avisos: [], meses: [], mesesCobertura: [], mesGatilho: null, gc: [], gcApi: [], svMista: [],
@@ -1209,6 +1219,10 @@ function alertasDaTela(dados, cfg, motor) {
       // mês de volume sem fonte: só a soma do ranking fica incompleta (desde a v1.21 o volume não tem mínimo)
       add('aviso', maiusc1(NOMES_MES[m.mes]) + ' indisponível',
           (m.motivo || 'mês sem fonte') + '. A soma das linhas fica incompleta.');
+    } else if (m.estado === 'previa' && dados.corte && dados.mesReferencia.anomes === m.anomes) {
+      add('nota', maiusc1(NOMES_MES[m.mes]) + (dados.corte.notasFechadas ? ' com as notas fechadas' : ' em prévia'),
+          'Só contam os pedidos lançados até ' + dataBr(dados.corte.vendasAte) + '. O Real soma as notas acertadas e em aberto' +
+          (dados.corte.notasFechadas ? '; não há mais nota em aberto.' : ' e muda quando uma nota é cancelada, até todas fecharem.'));
     } else if (m.estado === 'previa') {
       add('nota', maiusc1(NOMES_MES[m.mes]) + ' em prévia',
           'Os números ainda mudam até o Back Office marcar o flash de vendas; o mês segue a chave do faturamento.');
@@ -1227,7 +1241,7 @@ function alertasDaTela(dados, cfg, motor) {
 }
 
 if (typeof module === 'object' && module.exports) {
-  module.exports = { CONFIG, ENCERRAMENTO, configComCorte, localizarProdutos, carregarDados, fontesDosMeses, fontesDaCobertura, coberturaDoFechado,
+  module.exports = { CONFIG, ENCERRAMENTO, configComCorte, dataBr, localizarProdutos, carregarDados, fontesDosMeses, fontesDaCobertura, coberturaDoFechado,
                      lerFechado, gruposDoRankingGC, tabelaDaLinha, montarDados, carregarRanking, lerAjustes,
                      ajustesDeCanal, rotasSoNaSupervisaoDoAjuste, trocasDoAjuste, mapaCanal,
                      canaisDosSVs, validarCanalRota, svNome,
