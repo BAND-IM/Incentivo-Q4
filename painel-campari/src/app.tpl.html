@@ -388,11 +388,12 @@ const listar = (ns)=>{ const v=ns.map((m)=>NOMES_MES[m]); return v.length<2?v.jo
 const mesesComTrava = listar(Object.keys(R.trava).filter((m)=>R.trava[m]!==null).map(Number));
 const mesesDoGatilho = listar(R.gatilho.meses);
 /* Etapa 4H (regras v1.8): "bateu" = os DOIS pilares, já decididos pelo motor (l.gatilhoPilares). A tela só conta.
-   Etapa 4K: os pilares são o gatilho de Skyy e o MÍNIMO de volume; a tela continua só contando. */
+   Etapa 4K: os pilares são o gatilho de Skyy e o MÍNIMO de volume; a tela continua só contando.
+   Regras v1.21 (decisão da Karen de 29/12/2026): o mínimo de volume não é mais exigido; só a cobertura decide. */
 const bateuPilares = (l)=>!!(l.gatilhoPilares&&l.gatilhoPilares.batido);
 const limites = Object.keys(R.premiadas).map((k)=>NOME_NIVEL[k]+': '+R.premiadas[k]).join(' · ');
 $('rodesq').innerHTML = 'Real: vendido até ontem · Online: venda de hoje · "Hoje" em turquesa: atingiu a meta dia · '+
-  'RANK: posição no ranking (% Acum. de Aperitivo) · linha azul: ✓ Bateu! (dois pilares e dentro das '+
+  'RANK: posição no ranking (% Acum. de Aperitivo) · linha azul: ✓ Bateu! (cobertura e dentro das '+
   'premiadas) · desempate pela ordem alfabética do código';
 $('rod').innerHTML = 'Regras v'+esc(M.versaoRegras)+' · fonte: API (./api/v1/)';
 
@@ -622,7 +623,7 @@ function viewGC(){
   /* Etapa 4C: as linhas são as da gerência comercial AGRUPADA (D.gc), somadas pelo adaptador e pelo motor; a
      coluna Gerência mostra o código da própria linha. O Detalhe do mês e os filtros seguem com as da API. */
   return '<div class="panel"><div class="ph"><h2>Ranking das gerências comerciais</h2>'+
-    '<div class="nota">'+D.gc.length+' linhas (gerência comercial agrupada) · '+comPilares+' com os dois pilares · ordem pelo % Acum. de Aperitivo<br>'+
+    '<div class="nota">'+D.gc.length+' linhas (gerência comercial agrupada) · '+comPilares+' com a cobertura batida · ordem pelo % Acum. de Aperitivo<br>'+
     'Meta, Real, Dif. e % do mês: '+esc(rotuloMesSel(st.mes))+'</div></div>'+
     tabelaRanking(D.gc,'Gerência',true)+'</div>';
 }
@@ -634,7 +635,7 @@ function viewSV(){
   /* As supervisões sem canal (ou com empate de canal na mesa) não aparecem mais nesta tela, nem a legenda
      (regras v1.6, seção 7): o aviso continua calculado no adaptador (D.fora) e sai em Regras > Dados e alertas. */
   return '<div class="panel"><div class="ph"><h2>Supervisão '+esc(st.canal)+'</h2>'+
-    '<div class="nota">'+linhas.length+' supervisores · '+comPilares+' com os dois pilares · ordem pelo % Acum. de Aperitivo<br>'+
+    '<div class="nota">'+linhas.length+' supervisores · '+comPilares+' com a cobertura batida · ordem pelo % Acum. de Aperitivo<br>'+
     'Meta, Real, Dif. e % do mês: '+esc(rotuloMesSel(st.mes))+'</div></div>'+
     (linhas.length?tabelaRanking(linhas,'Supervisão',false,notasDasTrocas(D, st.canal, linhas)):'<div class="vazio">Nenhuma supervisão '+esc(st.canal)+' neste filtro.</div>')+
     '</div>';
@@ -667,11 +668,10 @@ function viewDet(){
 }
 function viewRegras(){
   const passos = [
-    ['Dois pilares','o participante precisa bater os dois. Gatilho de cobertura de Skyy: no mínimo '+
+    ['Gatilho','só a cobertura de Skyy habilita: no mínimo '+
       fmtPct(R.gatilho.minimo)+' na média de '+mesesDoGatilho+'; cada cliente conta uma vez no mês, e '+
-      NOMES_MES[R.meses[0]]+' não entra (em '+NOMES_MES[R.gatilho.meses[0]]+' o gatilho é parcial). Mínimo de '+
-      'volume: o Aperitivo do mês vigente em '+fmtPct(R.minimoVolume.minimo)+' ou mais; a soma dos meses só '+
-      'ordena o ranking.'],
+      NOMES_MES[R.meses[0]]+' não entra (em '+NOMES_MES[R.gatilho.meses[0]]+' o gatilho é parcial). O volume '+
+      'de Aperitivo não tem mínimo: ele só ordena o ranking.'],
     ['Ranking','volume de Aperitivo. A pontuação é a soma dos % de '+listar(R.meses)+'.'],
     ['Trava','o % do mês vale no máximo '+fmtPct(R.trava[R.meses[0]])+' em '+mesesComTrava+'. '+
       listar(R.meses.filter((m)=>R.trava[m]===null)).replace(/^./,(c)=>c.toUpperCase())+' sem trava.'],
@@ -688,10 +688,10 @@ function viewRegras(){
     '<div class="exemplo"><b>Trava:</b> um mês acima do limite entra pelo próprio limite, e o excedente não acumula no % Acum.: a coluna do mês mostra o limite, e só.</div>'+
     '</section>'+
     '<section><h2>Status</h2>'+
-    '<div class="st a"><span class="pill ok">✓ Bateu!</span><div>Bateu os dois pilares (gatilho de cobertura de Skyy e mínimo de volume de Aperitivo) e está dentro das posições premiadas do seu ranking ('+esc(limites)+').</div></div>'+
-    '<div class="st c"><span class="pill fora">'+esc(M.STATUS.fora)+'</span><div>Bateu os dois pilares, mas a '+
+    '<div class="st a"><span class="pill ok">✓ Bateu!</span><div>Bateu o gatilho de cobertura de Skyy e está dentro das posições premiadas do seu ranking ('+esc(limites)+').</div></div>'+
+    '<div class="st c"><span class="pill fora">'+esc(M.STATUS.fora)+'</span><div>Bateu o gatilho de cobertura, mas a '+
     'posição oficial ficou além das premiadas do seu ranking. A linha não é pintada.</div></div>'+
-    '<div class="st b"><span class="pill no">'+esc(TRACO)+'</span><div>Ainda não: algum pilar pendente.</div></div>'+
+    '<div class="st b"><span class="pill no">'+esc(TRACO)+'</span><div>Ainda não: cobertura abaixo do mínimo ou indisponível.</div></div>'+
     '<p>Nas tabelas de ranking a coluna Status mostra só o selo. Nelas, o <strong>% do mês</strong> e o '+
     '<strong>% Médio</strong> de Skyy aparecem num quadradinho <span class="pchip verde">verde</span> quando o % '+
     'chega ao mínimo do gatilho ('+pct(R.gatilho.minimo)+') e <span class="pchip vermelho">vermelho</span> quando '+
@@ -702,7 +702,7 @@ function viewRegras(){
     '<span style="color:var(--negv);font-weight:700">em vermelho</span>.</p>'+
     '<p>Nas tabelas de ranking a coluna <strong style="color:var(--gold)">RANK</strong> numera todas as linhas '+
     'na ordem do % Acum. de Aperitivo, e a <strong>linha fica azul</strong> quando tem "✓ Bateu!". Quem decide o '+
-    '"✓ Bateu!" é a posição oficial, a de quem bateu os dois pilares, contada só entre eles: ela é calculada e '+
+    '"✓ Bateu!" é a posição oficial, a de quem bateu o gatilho de cobertura, contada só entre eles: ela é calculada e '+
     'não aparece na tela.</p>'+
     '<p>Os prêmios não aparecem no painel: o painel usa só a quantidade de posições premiadas para decidir o "Bateu!".</p>'+
     '</section>'+

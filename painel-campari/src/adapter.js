@@ -758,7 +758,8 @@ function montarDados(entrada, cfg, motor) {
    *     o % do MÊS VIGENTE (`mesGatilho`, o mês de referência da API), sobre os MESMOS meses que o ranking da
    *     linha recebe (`vol.meses`: meta, real, online e situação de cada mês). Na linha agrupada do Ranking GC os
    *     meses já são a soma das gerências do grupo (passo 2c), então o % é o da soma;
-   *   - `gatilhoPilares`: os dois juntos, que decidem a coluna "RANK" (posição oficial) e o "Bateu!".
+   *     Desde a v1.21 ele não é exigido (`REGRAS.minimoVolume.exigido`): fica só para consulta;
+   *   - `gatilhoPilares`: o que decide a posição oficial e o "Bateu!"; na v1.21, só a cobertura.
    */
   const pilaresDaLinha = (vol, cobertura) => {
     const gatilho = motor.gatilhoCobertura(cobertura, mesGatilho);
@@ -1205,11 +1206,9 @@ function alertasDaTela(dados, cfg, motor) {
   }
   for (const m of dados.meses || []) {
     if (m.fonte === 'indisponivel') {
-      // mês de volume sem fonte: a soma do ranking fica incompleta e, se for o MÊS VIGENTE, o mínimo de volume
-      // fica indisponível (regras v1.11, seção 2.2) — ele olha só esse mês, não mais a média de novembro e dezembro
+      // mês de volume sem fonte: só a soma do ranking fica incompleta (desde a v1.21 o volume não tem mínimo)
       add('aviso', maiusc1(NOMES_MES[m.mes]) + ' indisponível',
-          (m.motivo || 'mês sem fonte') + '. A soma das linhas fica incompleta' +
-          (m.mes === dados.mesGatilho ? ', e o mínimo de volume fica indisponível (ninguém recebe posição oficial).' : '.'));
+          (m.motivo || 'mês sem fonte') + '. A soma das linhas fica incompleta.');
     } else if (m.estado === 'previa') {
       add('nota', maiusc1(NOMES_MES[m.mes]) + ' em prévia',
           'Os números ainda mudam até o Back Office marcar o flash de vendas; o mês segue a chave do faturamento.');

@@ -140,7 +140,7 @@ Desde 23/11/2026 ela traz também o **quadro de pontuação da Band** (faixas no
 # testes do painel — 263 testes (64 do motor, 199 do adaptador); precisa de Node 18+
 node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js
 
-# testes do painel Campari Club — 292 testes (85 do motor, 207 do adaptador)
+# testes do painel Campari Club — 295 testes (88 do motor, 207 do adaptador)
 node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js
 
 # testes do back-end — 307 testes, sem rede (Datasphere falso e simulado)
@@ -420,7 +420,12 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
   atrás do %, com o tier vindo de `motor.faixaPontos` (o `% Refri` continua sem quadradinho). A linha TOTAL deixou de
   ter paleta própria e usa a `.trow.gtot` compartilhada. Nenhum número da tabela mudou.
 
-### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.20 de 28/12/2026)
+### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.21 de 29/12/2026)
+
+- **Só a cobertura habilita (29/12/2026, decisão da Karen; regras v1.21, seções 2 e 5):** "Bateu!" e posição oficial dependem
+  **só** do gatilho de cobertura de Skyy (média simples de nov e dez ≥ 100%). O volume, na soma dos três meses, só ordena.
+  `REGRAS.minimoVolume.exigido = false` desliga o mínimo em `gatilhoPilares`; o % continua calculado. Onde este arquivo fala em
+  "dois pilares" ou "mínimo de volume" para o Campari, é o histórico: vale esta regra.
 
 - **Encerrado (28/12/2026; regras v1.20, seção 12):** só contam as vendas até 24/12/2026. `ENCERRAMENTO` (adaptador) fecha a
   tela, que mostra só a mensagem e não lê a API, e manda dezembro sair sempre de `frontend/campari-corte-202612.json`, nunca da
@@ -869,7 +874,7 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
 2. `python painel-q4/scripts/build.py` e `python painel-campari/scripts/build.py` rodados, e `git diff --stat` mostra só a
    mudança esperada.
 3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 263 passando; e
-   `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 292 passando.
+   `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 295 passando.
 4. `cd backend && python -m unittest discover -s tests -t .` — 307 passando.
 5. Painel aberto (`servir.py`) sem erro novo no console.
 6. O diff **não** contém `api/v1/` nem `frontend/ajustes.json` (exceção: PR que muda de propósito a chave `campari`,
