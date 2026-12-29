@@ -166,6 +166,11 @@ def main() -> int:
     (pasta / "corte.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     (pasta / "resumo.md").write_text(resumo(doc), encoding="utf-8")
     print(resumo(doc))
+    # por rota no log também: quem não baixa o artefato lê daqui (só código de rota e totais)
+    for nome, medida in [("mes_inteiro", doc["mes_inteiro"] or {})] + [
+            (f"{c}.{lado}", r[lado]) for c, r in doc["cortes"].items() for lado in ("ate", "no_dia", "depois")]:
+        for rota, linha in medida.items():
+            print("ROTA", nome, rota, json.dumps(linha))
     return 0
 
 
