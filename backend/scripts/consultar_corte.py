@@ -105,6 +105,18 @@ def medir(cons, anomes: str, gcs: list[str], extra: str | None) -> dict:
     return saida
 
 
+def por_status(cons, anomes: str, extra: str) -> dict:
+    """{agrupador: {status da nota: [volume, medida de cobertura]}} de todas as linhas do recorte, sem tirar status."""
+    linhas = cons.linhas(M.OBJ_META, [CM.META_AGRUPADOR, CM.NF_STATUS, CM.VOL_MES, CM.COB_REAL],
+                         e(eq(CM.META_ANOMES, anomes), ou(CM.META_AGRUPADOR, M.AGRUPADORES_CONSULTA),
+                           M.FILTRO_PEDIDOS_ONLINE, extra))
+    saida: dict = {}
+    for l in linhas:
+        saida.setdefault(limpar(l.get(CM.META_AGRUPADOR)), {})[limpar(l.get(CM.NF_STATUS))] = [
+            round(float(l.get(CM.VOL_MES) or 0), 2), float(l.get(CM.COB_REAL) or 0)]
+    return saida
+
+
 def total(medida: dict, produto: str) -> list:
     return [round(sum(l[produto][0] for l in medida.values()), 2), sum(l[produto][1] for l in medida.values())]
 
@@ -126,6 +138,7 @@ def consultar(cons, anomes: str, ate: date, colunas: list[str]) -> dict:
         sem_data = {p: round(total(doc["mes_inteiro"], p)[0] - total(antes, p)[0] - total(depois, p)[0], 2)
                     for p in PRODUTOS}
         doc["cortes"][c] = {"ate": antes, "depois": depois, "no_dia": medir(cons, anomes, gcs, f_dia),
+                             "status_ate": por_status(cons, anomes, f_ate),
                              "volume_sem_data": sem_data}
     return doc
 
@@ -145,6 +158,7 @@ def resumo(doc: dict) -> str:
                 v, n = total(medida, p)
                 linhas.append(f"| {nome} | {p} | {v} | {n} |")
         for c, r in doc["cortes"].items():
+            linhas.append(f"\nStatus das notas em `{c}` até o corte [volume, cobertura]: {r['status_ate']}")
             linhas.append(f"\nVolume sem data em `{c}`: {r['volume_sem_data']}")
     return "\n".join(linhas) + "\n"
 

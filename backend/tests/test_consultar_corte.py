@@ -53,6 +53,10 @@ class TestConsultarCorte(unittest.TestCase):
         self.assertEqual(doc["cortes"]["DT_TESTE"]["ate"]["111"]["skyy"], [2, 1])
         self.assertEqual(doc["cortes"]["DT_TESTE"]["volume_sem_data"], {"aperitivos": 0, "skyy": 0})
 
+    def test_status_das_notas_ate_o_corte(self):
+        st = C.consultar(cenario(), "202611", ATE, ["DT_TESTE"])["cortes"]["DT_TESTE"]["status_ate"]["Aperitivo"]
+        self.assertEqual({k: v[0] for k, v in st.items()}, {"Acertado": 15, "Cancelada": 99})
+
     def test_linha_sem_data_e_informada_e_nao_distribuida(self):
         cons = cenario()
         cons.dados[M.OBJ_META][0]["DT_TESTE"] = None
