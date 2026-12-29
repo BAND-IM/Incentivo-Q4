@@ -46,10 +46,9 @@ jobs:
           ATE: ${{ inputs.ate }}
           COLUNAS: ${{ inputs.colunas }}
         run: |
-          python scripts/atualizar_corte_campari.py
-          sed 's/^/ARQ /' ../frontend/campari-corte-202612.json
-          python scripts/atualizar_corte_campari.py --arquivo ../frontend/campari-corte-202612.json | tail -2
-
+          read -ra COLS <<< "$COLUNAS"
+          python scripts/consultar_corte.py --anomes "$ANOMES" --ate "$ATE" --colunas "${COLS[@]}"
+          cat saida/corte/resumo.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: corte

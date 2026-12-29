@@ -2047,7 +2047,7 @@ test('4K tela: a coluna RANK e a contagem seguem os dois pilares do motor; nada 
   assert.doesNotMatch(html, /gatilhoVolume: \{|R\.gatilhoVolume|motor\.gatilhoVolume|function gatilhoVolume/);
   // a versão aqui acompanha o motor embutido (a 4K subiu para a v1.11; a 4M, para a v1.13)
   assert.match(html, new RegExp("versao: '" + Motor.REGRAS.versao.replace('.', '\\.') + "'"));
-  assert.equal(Motor.REGRAS.versao, '1.21'); // v1.21: só a cobertura habilita
+  assert.equal(Motor.REGRAS.versao, '1.22');
 });
 
 // ===============================================================================================================

@@ -298,7 +298,7 @@ button{cursor:pointer}
 /* Encerramento (regras v1.22, seção 12): véu e mensagem por cima do painel, que continua visível. O véu não pega
    clique: abas, filtros e páginas funcionam por baixo dele. */
 .encerrado{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:100px 160px 0;background:rgba(2,12,36,.45);pointer-events:none}
-.encerrado p{padding:40px 72px;border-radius:24px;background:rgba(4,20,56,.72);border:1px solid var(--line);border-top:6px solid var(--red);font-family:var(--cond);font-weight:800;font-size:64px;line-height:1.2;text-align:center;text-wrap:balance}
+.encerrado p{max-width:900px;padding:24px 40px;border-radius:24px;background:rgba(4,20,56,.5);text-shadow:0 2px 14px #000,0 0 4px #000;border:1px solid var(--line);border-top:6px solid var(--red);font-family:var(--cond);font-weight:800;font-size:58px;line-height:1.2;text-align:center;text-wrap:balance}
 #stage.fechado .encerrado{display:flex}
 </style>
 </head>
