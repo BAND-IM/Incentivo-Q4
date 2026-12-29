@@ -109,6 +109,7 @@ publicada como JSONs estáticos no GitHub Pages, mais o **painel Desafio Q4**, q
 | `backend/scripts/gerar.py` | gera a API; `_missoes` (cruzamento das Missões de um mês qualquer) e `_missoes_da_previa` (o do mês em prévia, só no dicionário dele) | pessoas (PR) |
 | `backend/scripts/servir.py` | sobe o site local como no Pages | — |
 | `backend/scripts/diagnosticar_real.py` | compara o Real da API com o Real do SAC; só leitura | pessoas (PR) |
+| `backend/scripts/consultar_corte.py` | Real e cobertura de Aperitivo e Skyy com corte por data (nota, pedido); só leitura, também pelo workflow manual `consultar-corte.yml` | pessoas (PR) |
 | `backend/scripts/reabrir_fechado.py` | volta um mês fechado de oficial para prévia (ajuste único) | pessoas (PR) |
 | `backend/tests/` | testes do back-end, sem rede | pessoas (PR) |
 | `painel-q4/src/` | `motor.js` (cálculo, com a troca de apuração `trocarApuracaoDoMes` e o mês com um pilar sem fonte `mesesPilarIncompleto`/`acumuladoProvisorio`), `adapter.js` (API→motor, `CONFIG` com `pilaresConfig` e `missoesConfig`, Missões Guiadas (`missoesDoMes`, `somaDasMissoes`, `fonteDasMissoes`, `arquivoDasMissoes`, `missoesDoFechado`, **`fonteDoMesDasMissoes`** (porta única da fonte de cada mês), `estadoMissoes`, `missoesEstrat`), textos do mês provisório (`etiquetaProvisorio`, `textoProvisorioJunto`, `mesesProvisorios`, `rotuloProvisorio`, `textoRodapeProvisorio`, `linhasDoPilarIncompleto`), consulta do fechamento, pontos da Band da aba Estratégicos (`pontosBand`) e gerador de `.xlsx`), `app.tpl.html` (tela) | pessoas (PR) |
@@ -143,7 +144,7 @@ node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js
 # testes do painel Campari Club — 295 testes (88 do motor, 207 do adaptador)
 node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js
 
-# testes do back-end — 307 testes, sem rede (Datasphere falso e simulado)
+# testes do back-end — 314 testes, sem rede (Datasphere falso e simulado)
 cd backend && python -m unittest discover -s tests -t .
 
 # Real do Total Band da API x Real do SAC (só leitura; relatório em saida/descoberta/)
@@ -875,7 +876,7 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
    mudança esperada.
 3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 263 passando; e
    `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 295 passando.
-4. `cd backend && python -m unittest discover -s tests -t .` — 307 passando.
+4. `cd backend && python -m unittest discover -s tests -t .` — 314 passando.
 5. Painel aberto (`servir.py`) sem erro novo no console.
 6. O diff **não** contém `api/v1/` nem `frontend/ajustes.json` (exceção: PR que muda de propósito a chave `campari`,
    e só ela mais o `atualizado_em`).
