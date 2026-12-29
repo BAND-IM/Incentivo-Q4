@@ -1,14 +1,19 @@
 # Painel Campari Club 2026
 
 Painel de acompanhamento do incentivo **Campari Club** (outubro a dezembro de 2026, Coca-Cola Bandeirantes):
-dois pilares — gatilho de **cobertura de Skyy** e **mínimo de volume de Aperitivo** — e ranking por **volume de aperitivo**, nos níveis Gerente Comercial, Supervisão Mista
+gatilho de **cobertura de Skyy** (o único desde a v1.21, de 29/12/2026) e ranking por **volume de aperitivo**, nos níveis Gerente Comercial, Supervisão Mista
 e Supervisão Segmentada; o Consultor aparece sem ranking nem premiação, e o total da empresa fica na linha
 "Total Band".
 É um painel **independente** do Desafio Q4 (`painel-q4/`): copia a estrutura dele, mas não importa nada de lá.
 
-Regras: [`docs/regras.md`](docs/regras.md) (v1.17, 16/11/2026). Itens ⚠️ são interpretações a confirmar: o código
+Regras: [`docs/regras.md`](docs/regras.md) (v1.21, 29/12/2026). Itens ⚠️ são interpretações a confirmar: o código
 segue o que elas descrevem e **não decide** por conta própria. Desde a v1.12 elas ficam só no documento de regras
 (seção 10) e no checklist do PR — **a tela não mostra pendência nem premissa**, só alerta de dado.
+
+## Só a cobertura habilita (29/12/2026, regras v1.21)
+
+O mínimo de volume da etapa 4K não é mais exigido (`REGRAS.minimoVolume.exigido = false`): "Bateu!" e posição oficial saem só do
+gatilho de Skyy. As seções das etapas 4H e 4K abaixo são histórico.
 
 ## Encerrado em 24/12/2026 (28/12/2026, regras v1.20, seção 12)
 
@@ -287,7 +292,7 @@ painel-campari/
 # monta o HTML único (comite frontend/campari-club.html junto com a fonte)
 python painel-campari/scripts/build.py
 
-# testes do painel — 292 testes (85 do motor, 207 do adaptador); precisa de Node 18+
+# testes do painel — 295 testes (88 do motor, 207 do adaptador); precisa de Node 18+
 node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js
 
 # site local, como no Pages: http://localhost:8000/campari-club.html

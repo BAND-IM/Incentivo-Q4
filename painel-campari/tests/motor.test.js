@@ -19,9 +19,9 @@ const M = require('../src/motor.js');
 // três textos de selo passam a sair de `STATUS` — a RANK de todas as linhas e a linha azul são tela (adaptador).
 // A 4O (v1.15) e a 4P (v1.16) não mexeram no motor, que ficou na v1.14. A 4Q sobe para a v1.17 (16/11/2026):
 // `trocarPercentualDeMes` (troca do % de outubro entre duas SVs, seção 3.1).
-test('motor carrega no Node e exporta versaoRegras 1.17', () => {
-  assert.equal(M.versaoRegras, '1.17');
-  assert.equal(M.REGRAS.versao, '1.17');
+test('motor carrega no Node e exporta versaoRegras 1.21', () => {
+  assert.equal(M.versaoRegras, '1.21');
+  assert.equal(M.REGRAS.versao, '1.21');
 });
 
 // A etapa 4B acrescentou `corDoPercentual` (cor do quadradinho do % de cobertura), a 4C `somarGrupo` (a soma da
@@ -46,7 +46,7 @@ test('no navegador o motor fica em window.MotorCampari', () => {
   const janela = {};
   janela.self = janela;
   vm.runInNewContext(codigo, janela);
-  assert.equal(janela.MotorCampari.versaoRegras, '1.17');
+  assert.equal(janela.MotorCampari.versaoRegras, '1.21');
   assert.equal(typeof janela.MotorCampari.percentualMes, 'function');
 });
 
@@ -310,8 +310,8 @@ test('statusLinha: gatilho indisponível ou sem meta repete o motivo do gatilho'
   assert.deepEqual(M.statusLinha(indisp, 'gc'), { status: '-', motivo: 'cobertura indisponível' });
   const semMeta = { oficial: null, minimoVolume: VOL_OK, gatilho: { valor: null, batido: false, indisponivel: true, motivo: 'sem meta de cobertura' } };
   assert.deepEqual(M.statusLinha(semMeta, 'svMista'), { status: '-', motivo: 'sem meta de cobertura' });
-  // 4H: linha sem gatilho nenhum agora não tem nenhum dos dois pilares (era só "cobertura indisponível")
-  assert.deepEqual(M.statusLinha({}, 'gc'), { status: '-', motivo: 'cobertura indisponível e volume indisponível' });
+  // v1.21: só a cobertura decide, então linha sem pilar nenhum volta a ser só "cobertura indisponível"
+  assert.deepEqual(M.statusLinha({}, 'gc'), { status: '-', motivo: 'cobertura indisponível' });
   assert.deepEqual(M.statusLinha({ minimoVolume: VOL_OK }, 'gc'), { status: '-', motivo: 'cobertura indisponível' });
 });
 
@@ -344,7 +344,7 @@ test('statusLinha: gatilho batido sem posição oficial não vira "Bateu!"', () 
 const vm_ = (mes, pct, situacao) => ({ mes, situacao: situacao || 'dado', meta: 100, real: pct, online: 0 });
 
 test('4K REGRAS: mínimo de volume de 100, sem meses, em configuração', () => {
-  assert.deepEqual(M.REGRAS.minimoVolume, { minimo: 100 });
+  assert.deepEqual(M.REGRAS.minimoVolume, { minimo: 100, exigido: false }); // v1.21: calculado, não exigido
   assert.equal('meses' in M.REGRAS.minimoVolume, false);  // não é média: não há meses nesta conta
   assert.equal('gatilhoVolume' in M.REGRAS, false);       // o gatilho por média da v1.8 saiu das regras
   assert.equal(typeof M.gatilhoVolume, 'undefined');      // e da interface do motor
@@ -425,82 +425,113 @@ const GS = (valor, batido) => ({ valor, batido, parcial: true, indisponivel: fal
 const GI = (motivo) => ({ valor: null, batido: false, parcial: false, indisponivel: true, motivo });
 const MV = (valor, batido) => ({ valor, batido, indisponivel: false, motivo: null });
 const MI = (motivo) => ({ valor: null, batido: false, indisponivel: true, motivo });
+// Desde a v1.21 o mínimo de volume não é exigido. O caminho dos dois pilares continua no motor e é testado com ele
+// ligado (V.*); a regra em vigor está nos testes "v1.21".
+const COM_VOLUME = Object.assign({}, M.REGRAS, { minimoVolume: { minimo: 100, exigido: true } });
+const V = {
+  gatilhoPilares: (g, v) => M.gatilhoPilares(g, v, COM_VOLUME),
+  numerarOficial: (ls) => M.numerarOficial(ls, COM_VOLUME),
+  statusLinha: (l, nivel) => M.statusLinha(l, nivel, COM_VOLUME),
+};
+
+test('v1.21 REGRAS: o mínimo de volume não é exigido', () => {
+  assert.equal(M.REGRAS.minimoVolume.exigido, false);
+});
+
+test('v1.21 gatilhoPilares: só a cobertura decide, com qualquer volume', () => {
+  for (const v of [MV(0, false), MV(130, true), MI('sem meta de volume'), MI('volume indisponível'), undefined]) {
+    assert.deepEqual(M.gatilhoPilares(GS(100, true), v), { batido: true, indisponivel: false, motivo: null });
+    assert.deepEqual(M.gatilhoPilares(GS(99.99999, false), v),
+      { batido: false, indisponivel: false, motivo: 'cobertura em 99,9%: precisa de 100%' });
+    assert.deepEqual(M.gatilhoPilares(GI('sem meta de cobertura'), v),
+      { batido: false, indisponivel: true, motivo: 'sem meta de cobertura' });
+  }
+});
+
+test('v1.21 posição oficial e status: cobertura em 100% exatos e volume do mês em 59% dá "Bateu!"', () => {
+  const ls = M.numerarOficial([
+    { codigo: 'A', pos: 1, gatilho: GS(99.4, false), minimoVolume: MV(198, true) },
+    { codigo: 'B', pos: 2, gatilho: GS(100, true), minimoVolume: MV(59.2, false) },
+  ]);
+  assert.deepEqual(ls.map((l) => l.oficial), [null, 1]);
+  assert.deepEqual(ls.map((l) => M.statusLinha(l, 'svMista').status), ['-', 'Bateu!']);
+});
 
 test('4K gatilhoPilares: batido só com os dois; motivos de quem falha com valor', () => {
-  assert.deepEqual(M.gatilhoPilares(GS(120, true), MV(130, true)), { batido: true, indisponivel: false, motivo: null });
-  assert.deepEqual(M.gatilhoPilares(GS(100, true), MV(0, false)),
+  assert.deepEqual(V.gatilhoPilares(GS(120, true), MV(130, true)), { batido: true, indisponivel: false, motivo: null });
+  assert.deepEqual(V.gatilhoPilares(GS(100, true), MV(0, false)),
     { batido: false, indisponivel: false, motivo: 'volume em 0,0%: precisa de 100%' });
-  assert.deepEqual(M.gatilhoPilares(GS(97.46, false), MV(130, true)),
+  assert.deepEqual(V.gatilhoPilares(GS(97.46, false), MV(130, true)),
     { batido: false, indisponivel: false, motivo: 'cobertura em 97,4%: precisa de 100%' });
-  assert.deepEqual(M.gatilhoPilares(GS(97.46, false), MV(99.99999, false)),
+  assert.deepEqual(V.gatilhoPilares(GS(97.46, false), MV(99.99999, false)),
     { batido: false, indisponivel: false, motivo: 'cobertura em 97,4% e volume em 99,9%: precisam de 100%' });
 });
 
 test('4K gatilhoPilares: indisponível só quando nenhum falhou com valor', () => {
   // um falhou com valor: o motivo é dele, e não é "indisponível"
-  assert.deepEqual(M.gatilhoPilares(GS(80, false), MI('volume indisponível')),
+  assert.deepEqual(V.gatilhoPilares(GS(80, false), MI('volume indisponível')),
     { batido: false, indisponivel: false, motivo: 'cobertura em 80,0%: precisa de 100%' });
-  assert.deepEqual(M.gatilhoPilares(GI('cobertura indisponível'), MV(50, false)),
+  assert.deepEqual(V.gatilhoPilares(GI('cobertura indisponível'), MV(50, false)),
     { batido: false, indisponivel: false, motivo: 'volume em 50,0%: precisa de 100%' });
   // o outro batido: indisponível com o motivo do que falta
-  assert.deepEqual(M.gatilhoPilares(GS(120, true), MI('sem meta de volume')),
+  assert.deepEqual(V.gatilhoPilares(GS(120, true), MI('sem meta de volume')),
     { batido: false, indisponivel: true, motivo: 'sem meta de volume' });
-  assert.deepEqual(M.gatilhoPilares(GI('sem meta de cobertura'), MV(120, true)),
+  assert.deepEqual(V.gatilhoPilares(GI('sem meta de cobertura'), MV(120, true)),
     { batido: false, indisponivel: true, motivo: 'sem meta de cobertura' });
   // os dois faltando
-  assert.deepEqual(M.gatilhoPilares(GI('cobertura indisponível'), MI('volume indisponível')),
+  assert.deepEqual(V.gatilhoPilares(GI('cobertura indisponível'), MI('volume indisponível')),
     { batido: false, indisponivel: true, motivo: 'cobertura indisponível e volume indisponível' });
   // pilar ausente nunca conta como batido
-  assert.deepEqual(M.gatilhoPilares(GS(120, true), undefined),
+  assert.deepEqual(V.gatilhoPilares(GS(120, true), undefined),
     { batido: false, indisponivel: true, motivo: 'volume indisponível' });
-  assert.deepEqual(M.gatilhoPilares(null, MV(120, true)),
+  assert.deepEqual(V.gatilhoPilares(null, MV(120, true)),
     { batido: false, indisponivel: true, motivo: 'cobertura indisponível' });
 });
 
 test('4K numerarOficial: RANK só para quem bateu os DOIS pilares; quem está atrás sobe', () => {
   const l = (codigo, pos, sk, vo) => ({ codigo, pos, gatilho: GS(sk ? 120 : 80, sk), minimoVolume: MV(vo ? 120 : 80, vo) });
   // o 1º bateu só o Skyy, o 2º só o volume, o 3º os dois, o 4º nenhum, o 5º os dois
-  const o = M.numerarOficial([l('A', 1, true, false), l('B', 2, false, true), l('C', 3, true, true),
+  const o = V.numerarOficial([l('A', 1, true, false), l('B', 2, false, true), l('C', 3, true, true),
                               l('D', 4, false, false), l('E', 5, true, true)]);
   assert.deepEqual(o.map((x) => [x.codigo, x.pos, x.oficial]), [['A', 1, null], ['B', 2, null], ['C', 3, 1], ['D', 4, null], ['E', 5, 2]]);
   // renumeração: com o 1º só no Skyy, o 2º ranqueado que bateu os dois vira o RANK 1
-  const r = M.numerarOficial([l('A', 1, true, false), l('B', 2, true, true)]);
+  const r = V.numerarOficial([l('A', 1, true, false), l('B', 2, true, true)]);
   assert.deepEqual(r.map((x) => [x.codigo, x.oficial]), [['A', null], ['B', 1]]);
   // pilar indisponível: sem posição oficial
-  const ind = M.numerarOficial([{ codigo: 'X', pos: 1, gatilho: GS(120, true), minimoVolume: MI('volume indisponível') }]);
+  const ind = V.numerarOficial([{ codigo: 'X', pos: 1, gatilho: GS(120, true), minimoVolume: MI('volume indisponível') }]);
   assert.equal(ind[0].oficial, null);
 });
 
 test('4K statusLinha: Skyy batido e volume abaixo do mínimo -> "-" e sem RANK', () => {
   const linha = { oficial: null, gatilho: GS(100, true), minimoVolume: MV(0, false) };
-  assert.deepEqual(M.statusLinha(linha, 'svMista'), { status: '-', motivo: 'volume em 0,0%: precisa de 100%' });
+  assert.deepEqual(V.statusLinha(linha, 'svMista'), { status: '-', motivo: 'volume em 0,0%: precisa de 100%' });
   // e o motor não dá posição oficial a ela
-  assert.equal(M.numerarOficial([Object.assign({ pos: 1 }, linha)])[0].oficial, null);
+  assert.equal(V.numerarOficial([Object.assign({ pos: 1 }, linha)])[0].oficial, null);
   // 99,99999% de volume também fica fora (o corte é no bruto)
   const quase = { oficial: null, gatilho: GS(100, true), minimoVolume: MV(99.99999, false) };
-  assert.deepEqual(M.statusLinha(quase, 'gc'), { status: '-', motivo: 'volume em 99,9%: precisa de 100%' });
-  assert.equal(M.numerarOficial([Object.assign({ pos: 1 }, quase)])[0].oficial, null);
+  assert.deepEqual(V.statusLinha(quase, 'gc'), { status: '-', motivo: 'volume em 99,9%: precisa de 100%' });
+  assert.equal(V.numerarOficial([Object.assign({ pos: 1 }, quase)])[0].oficial, null);
 });
 
 test('4K statusLinha: volume batido e Skyy não -> "-"', () => {
   const linha = { oficial: null, gatilho: GS(99.99999, false), minimoVolume: MV(130, true) };
-  assert.deepEqual(M.statusLinha(linha, 'gc'), { status: '-', motivo: 'cobertura em 99,9%: precisa de 100%' });
+  assert.deepEqual(V.statusLinha(linha, 'gc'), { status: '-', motivo: 'cobertura em 99,9%: precisa de 100%' });
 });
 
 test('4K statusLinha: os dois batidos, dentro e fora do limite, nos três níveis', () => {
   for (const [nivel, limite] of [['gc', 6], ['svMista', 12], ['svSegmentada', 3]]) {
     const dois = (oficial) => ({ oficial, gatilho: GS(100, true), minimoVolume: MV(100, true) });
-    assert.deepEqual(M.statusLinha(dois(limite), nivel), { status: 'Bateu!', motivo: 'dentro das premiadas' });
-    assert.deepEqual(M.statusLinha(dois(limite + 2), nivel),
+    assert.deepEqual(V.statusLinha(dois(limite), nivel), { status: 'Bateu!', motivo: 'dentro das premiadas' });
+    assert.deepEqual(V.statusLinha(dois(limite + 2), nivel),
                      { status: 'Bateu, fora do ranking', motivo: 'suba 2 posições' }); // 4N: o terceiro selo
   }
-  assert.throws(() => M.statusLinha({ oficial: 1, gatilho: GS(100, true), minimoVolume: MV(100, true) }, 'rota'), /sem posições premiadas/);
+  assert.throws(() => V.statusLinha({ oficial: 1, gatilho: GS(100, true), minimoVolume: MV(100, true) }, 'rota'), /sem posições premiadas/);
 });
 
 test('4K statusLinha: pilar indisponível -> "-" com o motivo do pilar', () => {
-  assert.deepEqual(M.statusLinha({ oficial: null, gatilho: GS(120, true), minimoVolume: MI('sem meta de volume') }, 'gc'),
+  assert.deepEqual(V.statusLinha({ oficial: null, gatilho: GS(120, true), minimoVolume: MI('sem meta de volume') }, 'gc'),
     { status: '-', motivo: 'sem meta de volume' });
-  assert.deepEqual(M.statusLinha({ oficial: null, gatilho: GS(120, true), minimoVolume: MI('volume indisponível') }, 'svSegmentada'),
+  assert.deepEqual(V.statusLinha({ oficial: null, gatilho: GS(120, true), minimoVolume: MI('volume indisponível') }, 'svSegmentada'),
     { status: '-', motivo: 'volume indisponível' });
 });
 
@@ -748,11 +779,11 @@ test('4N statusLinha: os três estados, com os dois pilares batidos ou não', ()
   const MV = (valor, batido) => ({ valor, batido, indisponivel: false, motivo: null });
   const linha = (oficial, volBatido) => ({ oficial, gatilho: GS(120, true), minimoVolume: MV(volBatido ? 130 : 80, volBatido) });
   // (i) os dois pilares e dentro das premiadas: "Bateu!" (é a linha que a tela pinta de azul)
-  assert.equal(M.statusLinha(linha(6, true), 'gc').status, M.STATUS.bateu);
+  assert.equal(V.statusLinha(linha(6, true), 'gc').status, M.STATUS.bateu);
   // (ii) os dois pilares e além do limite: o selo novo, com o motivo de antes
-  assert.deepEqual(M.statusLinha(linha(7, true), 'gc'), { status: M.STATUS.fora, motivo: 'suba 1 posição' });
+  assert.deepEqual(V.statusLinha(linha(7, true), 'gc'), { status: M.STATUS.fora, motivo: 'suba 1 posição' });
   // (iii) só um pilar: "-" (e sem posição oficial, porque numerarOficial não numera quem não bateu os dois)
-  assert.deepEqual(M.statusLinha(linha(null, false), 'gc'),
+  assert.deepEqual(V.statusLinha(linha(null, false), 'gc'),
                    { status: M.STATUS.nao, motivo: 'volume em 80,0%: precisa de 100%' });
 });
 
@@ -760,12 +791,12 @@ test('4N statusLinha: o selo novo só aparece com os dois pilares; sem posição
   const GS = (valor, batido) => ({ valor, batido, parcial: false, indisponivel: false, motivo: null });
   const MV = (valor, batido) => ({ valor, batido, indisponivel: false, motivo: null });
   // pilares batidos, mas `numerarOficial` não rodou (oficial null): "-" sem motivo, como antes da 4N
-  assert.deepEqual(M.statusLinha({ oficial: null, gatilho: GS(120, true), minimoVolume: MV(130, true) }, 'gc'),
+  assert.deepEqual(V.statusLinha({ oficial: null, gatilho: GS(120, true), minimoVolume: MV(130, true) }, 'gc'),
                    { status: M.STATUS.nao, motivo: null });
   // um pilar fora, posição oficial alta: nunca o selo novo
-  assert.equal(M.statusLinha({ oficial: 20, gatilho: GS(90, false), minimoVolume: MV(130, true) }, 'gc').status,
+  assert.equal(V.statusLinha({ oficial: 20, gatilho: GS(90, false), minimoVolume: MV(130, true) }, 'gc').status,
                M.STATUS.nao);
-  assert.equal(M.statusLinha({ oficial: 20, gatilho: GS(120, true), minimoVolume: MV(90, false) }, 'gc').status,
+  assert.equal(V.statusLinha({ oficial: 20, gatilho: GS(120, true), minimoVolume: MV(90, false) }, 'gc').status,
                M.STATUS.nao);
 });
 

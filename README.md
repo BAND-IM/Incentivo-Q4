@@ -217,12 +217,13 @@ A **etapa 4Q** (regras v1.17, seção 3.1) fez a **troca de SV em outubro**: o %
 % Acum. de `SV.AN.2` e `SV.AN.3` (troca de supervisores autorizada em 16/11/2026) passa de uma para a outra, nos dois
 sentidos, pelo `frontend/ajustes.json` → `campari.trocasSupervisao`. A coluna Out das duas mostra o valor trocado com
 `*` e uma nota abaixo da tabela da Supervisão; Meta, Real, Dif., % do mês e Skyy seguem a supervisão.
+Desde a **v1.21** (29/12/2026) o "Bateu!" depende **só** da cobertura de Skyy: o mínimo de volume deixou de ser exigido.
 O canal Mista/Segmentada é uma cópia da base do Desafio Q4 em `painel-campari/data/data.json`.
 
 Mudou algo em `painel-campari/src/` ou `painel-campari/data/`: rode `python painel-campari/scripts/build.py` e envie também o
 `frontend/campari-club.html` gerado (o build embute a fonte Barlow Condensed 800 e a arte de fundo
 `painel-campari/src/assets/campari-fundo.jpg`). Testes:
-`node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 292 testes.
+`node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 295 testes.
 
 ## Antes de ligar: confirmar os agrupadores
 

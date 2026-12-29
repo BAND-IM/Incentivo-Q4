@@ -1,7 +1,12 @@
-# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.20 (28/12/2026)
+# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.21 (29/12/2026)
 
 Fonte de verdade do painel Campari Club (`painel-campari/docs/regras.md`). Itens marcados com ⚠️ são
 interpretações a confirmar (seção 10): use-os como estão descritos e sinalize no painel; não decida.
+
+**v1.21 (29/12/2026):** **só a cobertura de Skyy habilita** (seções 1, 2.2 e 5). O mínimo de 100% no volume de Aperitivo do mês
+vigente (v1.11) **deixa de ser exigido**: "✓ Bateu!" = gatilho de Skyy **e** posição oficial dentro das premiadas. O volume, na soma
+dos três meses, só ordena o ranking. Decisão da Karen em 29/12/2026; substitui as exigências de volume da v1.8 e da v1.11. Onde o
+histórico abaixo fala em "dois pilares", vale a regra da época. A média da cobertura continua a simples dos % de novembro e dezembro.
 
 **v1.20 (28/12/2026):** **incentivo encerrado** (seção 12). Só contam as vendas até **24/12/2026**: dezembro passa a sair de
 um arquivo travado, e o painel mostra só a mensagem de encerramento até o resultado final. Nenhuma fórmula muda.
@@ -106,8 +111,8 @@ Conflito resolvido: o slide 2 mostra "Dez 130%" com um carimbo por cima. Vale a 
 ## 1. Visão geral
 
 - **Vigência:** outubro, novembro e dezembro de 2026.
-- **Mecânica:** dois pilares habilitam o participante (gatilho de cobertura de Skyy **e** mínimo de volume de
-  aperitivo, seção 2), e o ranking é feito pela soma dos % de volume de aperitivo.
+- **Mecânica:** o gatilho de cobertura de Skyy habilita o participante (seção 2), e o ranking é feito pela soma dos % de
+  volume de aperitivo, que não tem mínimo (v1.21).
 - **Níveis com ranking:** Gerente Comercial (GC), Supervisor Mista e Supervisor Segmentada.
 - **Consultor (Rota):** Rota = Consultor. Aparece no painel, mas não tem ranking nem status
   ("contabilizado do supervisor para cima"). **A aba Consultor lista só as rotas `tipo: "normal"` da API
@@ -119,7 +124,7 @@ Conflito resolvido: o slide 2 mostra "Dez 130%" com um carimbo por cima. Vale a 
 - **Telas (mockup de 08/11/2026):** Ranking GC · Supervisão (uma tela só, aberta em Mista, com botões
   "Mista | Segmentada" e filtro de gerência) · Consultor · Detalhe do mês · Regras.
 
-## 2. Gatilhos — os dois pilares
+## 2. Gatilho — cobertura de Skyy
 
 ### 2.1 Cobertura de Skyy
 
@@ -133,7 +138,10 @@ Conflito resolvido: o slide 2 mostra "Dez 130%" com um carimbo por cima. Vale a 
   entra. Em novembro, o gatilho aparece como parcial (só novembro).
 - **Online de cobertura:** só clientes ainda não cobertos no mês com pedido válido hoje.
 
-### 2.2 Mínimo de volume de Aperitivo (decisão de 10/11/2026; substitui a v1.8)
+### 2.2 Mínimo de volume de Aperitivo — não exigido desde a v1.21 (29/12/2026)
+
+> **Fora de vigor.** O volume não tem mínimo: não decide posição oficial nem "Bateu!". No motor, `REGRAS.minimoVolume.exigido =
+> false`; o % continua calculado só para consulta. O texto abaixo é a regra que valeu de 10/11 a 28/12/2026.
 
 - Medida: volume do agrupador **Aperitivo** (produto extra `aperitivos`), a mesma da seção 3.
 - **Mínimo de volume** = o **% de Aperitivo do mês vigente ≥ 100%**, comparado no valor **bruto** (99,99999% não bate; a tela trunca, o cálculo não arredonda).
@@ -202,14 +210,12 @@ grupo); o M. Dia de cobertura é calculado sobre a meta e o real somados; (c) To
 ## 5. Posição, status e desempate
 
 - **Coluna RANK e linha azul (decisão de 10/11/2026, meio-dia; conceito do ranking do Desafio Q4):** a coluna **RANK** numera **todas** as linhas (1, 2, 3…) na ordem do ranking, pelo
-  % Acum. de Aperitivo (desempate pelo código); é a posição `pos` do motor. A **linha inteira fica pintada de azul quando tem "✓ Bateu!"** (os dois pilares e dentro das premiadas, abaixo).
-  Só a quantidade de premiados é pintada; linha sem "Bateu!" (inclusive a "Bateu, fora do ranking") fica sem cor. **O cálculo da posição oficial não muda**: ela numera só quem bateu os dois pilares (quem está atrás sobe) e é ela que decide o "Bateu!" contra o limite
+  % Acum. de Aperitivo (desempate pelo código); é a posição `pos` do motor. A **linha inteira fica pintada de azul quando tem "✓ Bateu!"** (gatilho de Skyy e dentro das premiadas, abaixo).
+  Só a quantidade de premiados é pintada; linha sem "Bateu!" (inclusive a "Bateu, fora do ranking") fica sem cor. **O cálculo da posição oficial não muda**: ela numera só quem bateu o gatilho de Skyy (quem está atrás sobe) e é ela que decide o "Bateu!" contra o limite
   de premiadas; a tela não a exibe. ⚠️ Pendência 30: por isso uma linha azul pode ter RANK maior que o limite (ex.: RANK 7 azul numa tabela com 6 premiadas, porque as linhas à frente não
-  bateram os dois pilares). O Total Band não tem RANK nem cor.
-- **Status (decisão de 08/11/2026, conceito do Q4):** "✓ Bateu!" = **gatilho de Skyy batido e mínimo de
-  volume de Aperitivo batido** (os dois pilares, seção 2) **e** posição oficial dentro das posições premiadas do ranking (GC: 6; SV Mista: 12;
-  SV Segmentada: 3) = linha azul. **Bateu os dois pilares mas posição oficial fora das premiadas = tag "Bateu, fora do ranking"** (cor própria, diferente do azul e do selo ✓; a linha não é pintada). Qualquer outro caso = "-". O motivo ("dentro das premiadas", "cobertura em X%: precisa de 100%", "volume em X%: precisa de 100%",
-  "cobertura em X% e volume em Y%: precisam de 100%" ou "suba N posições", com N = posição
+  bateram o gatilho). O Total Band não tem RANK nem cor.
+- **Status (decisão de 08/11/2026, conceito do Q4):** "✓ Bateu!" = **gatilho de Skyy batido** (seção 2.1; v1.21) **e** posição oficial dentro das posições premiadas do ranking (GC: 6; SV Mista: 12;
+  SV Segmentada: 3) = linha azul. **Bateu o gatilho mas posição oficial fora das premiadas = tag "Bateu, fora do ranking"** (cor própria, diferente do azul e do selo ✓; a linha não é pintada). Qualquer outro caso = "-". O motivo ("dentro das premiadas", "cobertura em X%: precisa de 100%" ou "suba N posições", com N = posição
   oficial − limite) **continua calculado pelo motor, mas não aparece mais na tela** (decisão de 09/11/2026): a coluna Status
   mostra só o selo: "✓ Bateu!", "Bateu, fora do ranking" ou "-".
 - **Os prêmios não aparecem no painel** (decisão de 08/11/2026): nem nomes, nem quadro de premiação. O painel usa
@@ -250,7 +256,7 @@ posição e o status:
 | Identificação | RANK (todas as linhas; azul no Bateu!) · Gerência (ou SV) |
 | Aperitivo (volume) | Meta · Real · M. Dia · Online · Dif · Out · Nov · Dez (só em dezembro) · **% Acum.** (os % mensais com a trava somados; é a pontuação do ranking). Sem texto de gatilho no cabeçalho |
 | Skyy (cobertura · clientes) | Meta · Real · M. Dia · Online · Dif · % do mês · % Nov (só em dezembro) · **% Médio** (era "% Acum."; = gatilho: média simples de novembro e dezembro; em novembro, parcial) |
-| Resultado | Status (só o selo: "✓ Bateu!" (linha azul), "Bateu, fora do ranking" (outra cor) ou "-"; exige os dois pilares, seção 5) |
+| Resultado | Status (só o selo: "✓ Bateu!" (linha azul), "Bateu, fora do ranking" (outra cor) ou "-"; exige o gatilho de Skyy, seção 5) |
 
 - **Seletor "Mês de referência"** (Ranking GC; vale também na Supervisão): troca **Meta, Real, Dif e o % do mês** dos
   dois blocos pelo mês escolhido. **Não muda** Out, Nov, Dez, Soma, % Nov e % Acumulado. O padrão é o mês de referência
@@ -329,10 +335,10 @@ previsão 12/11/2026.
 | 27 | Detalhe do mês paginado (a 4G paginou também o Detalhe) | **Resolvida** em 09/11/2026 (fim da noite): sem paginação na visão Gerência; a visão Supervisão continua paginada (seção 7) | — |
 | 30 | Altura-base do `fit()` em **930** e não em 920 (a medição de 10/11/2026 deu 925 de altura lógica para a aba Consultor; 930 é o maior valor útil, porque acima de 940 a janela maximizada encolhe) | Em aberto: confirmar o número com a Karen. Vale só para a escala da tela; nenhum número do incentivo muda | Karen |
 | 31 | Linha azul só dentro dos premiados; quem bateu os dois pilares e ficou fora | **Resolvida** em 10/11/2026: azul só na quantidade de premiados (GC 6; Mista 12; Segmentada 3); fora das premiadas, tag "Bateu, fora do ranking" em outra cor | — |
-| 32 | RANK exibido = ordem do ranking (% Acum.), enquanto o limite de premiados vale para a posição oficial (só quem bateu os dois pilares) | **Em aberto** (premissa): uma linha azul pode ter RANK maior que o limite (RANK 7 azul com 6 premiadas, porque as linhas à frente não bateram os dois pilares). Alternativa: exibir a oficial para quem bateu os dois pilares | Karen |
+| 32 | RANK exibido = ordem do ranking (% Acum.), enquanto o limite de premiados vale para a posição oficial (só quem bateu o gatilho de Skyy, v1.21) | **Em aberto** (premissa): uma linha azul pode ter RANK maior que o limite (RANK 7 azul com 6 premiadas, porque as linhas à frente não bateram os dois pilares). Alternativa: exibir a oficial para quem bateu os dois pilares | Karen |
 | 28 | Cabeçalho do bloco Aperitivo com o texto "GATILHO ≥ 100,0%" | **Resolvida** em 10/11/2026: o texto sai do cabeçalho; o volume tem mínimo, não gatilho (seção 2.2) | — |
 | 29 | Nome da coluna única de posição | **Resolvida** em 10/11/2026: "RANK" (v1.14: numera todas as linhas) | — |
-| 26 | Status com os dois pilares: premissas | (a), (c) e (d) confirmadas em 10/11/2026. (a) no mínimo de volume não há parcial: vale o mês vigente. **Em aberto só a (b)**: % de volume nulo (meta nula ou ≤ 0) deixa o mínimo indisponível | Karen |
+| 26 | Status com os dois pilares: premissas | (a), (c) e (d) confirmadas em 10/11/2026. (a) no mínimo de volume não há parcial: vale o mês vigente. **Resolvida** pela v1.21 (29/12/2026): o volume não tem mais mínimo, então a (b) perde o efeito | — |
 | 25 | Centralização total e limite de 100% em dezembro para o quadradinho do Aperitivo | **Resolvida** (confirmada em 10/11/2026) | — |
 | 24 | Ranking GC pela gerência comercial agrupada do SAC | **Resolvida** (print do SAC, 12 linhas, seção 4; premissas confirmadas em 10/11/2026) | — |
 | 33 | Autorização da troca de SV em outubro (seção 3.1) | **Resolvida** em 16/11/2026: solicitada por e-mail pela gerência comercial de Anápolis e autorizada em 16/11/2026. Texto do registro sugerido pela Karen (sem nomes) | — |

@@ -643,10 +643,8 @@ test('montarDados: cobertura de um mês do gatilho indisponível gera aviso e de
   assert.deepEqual([xa.gatilho.valor, xa.gatilho.batido, xa.gatilho.indisponivel, xa.gatilho.motivo],
     [null, false, true, 'cobertura indisponível']);
   assert.equal(xa.oficial, null);
-  // 4H/4K: o status junta os dois pilares (regras v1.11). O mínimo de volume de XA tem valor e não bate — ele é o
-  // % do MÊS VIGENTE, que aqui é dezembro (52%), e não mais a média de novembro e dezembro da 4H (que dava 66%) —,
-  // então o motivo do status é o do volume; o gatilho de Skyy continua indisponível (asserção acima).
-  assert.deepEqual(xa.status, { status: '-', motivo: 'volume em 52,0%: precisa de 100%' });
+  // v1.21: só a cobertura decide; o volume de dezembro (52%) não entra no motivo
+  assert.deepEqual(xa.status, { status: '-', motivo: 'cobertura indisponível' });
   assert.equal(xa.gatilhoPilares.batido, false);
   // com o volume batido nos dois meses, sobra só a cobertura indisponível: o pilar fica indisponível
   const DEZV = fechadoDe('202611', [['X11', 'XA', 'SV.XA.1', { aperitivos: [100, 120] }]],
@@ -767,8 +765,8 @@ test('montarDados: gatilho parcial em novembro, posição oficial só de quem ba
   assert.deepEqual(xa.status, { status: 'Bateu!', motivo: 'dentro das premiadas' });
   assert.deepEqual([xb.gatilho.valor, xb.gatilho.batido], [50, false]);
   assert.deepEqual([xb.pos, xb.oficial], [2, null]);
-  // XB falha nos dois pilares (cobertura 50% e volume 50%)
-  assert.deepEqual(xb.status, { status: '-', motivo: 'cobertura em 50,0% e volume em 50,0%: precisam de 100%' });
+  // XB falha na cobertura (50%); o volume, também em 50%, não entra no motivo (v1.21)
+  assert.deepEqual(xb.status, { status: '-', motivo: 'cobertura em 50,0%: precisa de 100%' });
   // SV Mista: SV.XA.1 bate com 100,0% exatos; SV.XB.2 fica em 99,0%
   const sv1 = achar(d.svMista, 'SV.XA.1'), sv2 = achar(d.svMista, 'SV.XB.2');
   assert.deepEqual([sv1.gatilho.valor, sv1.oficial, sv1.status.status], [100, 1, 'Bateu!']);
@@ -780,21 +778,18 @@ test('montarDados: gatilho parcial em novembro, posição oficial só de quem ba
   assert.deepEqual([seg.minimoVolume.valor, seg.minimoVolume.batido], [100, true]); // 100% exatos batem
 });
 
-test('4K montarDados: Skyy batido e volume abaixo do mínimo -> "-", sem RANK (o caso de 09/11/2026)', () => {
+test('v1.21 montarDados: Skyy batido e volume do mês abaixo de 100% -> posição oficial e "Bateu!"', () => {
   const d = montar3(); // fixtures originais: volume de novembro (o mês vigente) abaixo de 100%
   const xa = achar(d.gc, 'XA');
   assert.deepEqual([xa.gatilho.batido, xa.minimoVolume.valor, xa.minimoVolume.batido], [true, 52, false]);
-  assert.deepEqual([xa.pos, xa.oficial], [1, null]);  // a posição do ranking não muda; a oficial some
-  assert.deepEqual(xa.status, { status: '-', motivo: 'volume em 52,0%: precisa de 100%' });
-  assert.deepEqual(xa.gatilhoPilares, { batido: false, indisponivel: false, motivo: 'volume em 52,0%: precisa de 100%' });
-  const sv1 = achar(d.svMista, 'SV.XA.1');
-  assert.deepEqual([sv1.gatilho.batido, sv1.minimoVolume.valor, sv1.oficial, sv1.status.status], [true, 77.5, null, '-']);
-  const seg = achar(d.svSegmentada, 'SV.XB.1');
-  assert.deepEqual([seg.gatilho.batido, seg.minimoVolume.valor, seg.oficial, seg.status.motivo],
-    [true, 90, null, 'volume em 90,0%: precisa de 100%']);
-  // ninguém tem os dois pilares: nenhuma posição oficial e nenhum "Bateu!" em nível nenhum
+  assert.deepEqual([xa.pos, xa.oficial], [1, 1]);
+  assert.deepEqual(xa.status, { status: 'Bateu!', motivo: 'dentro das premiadas' });
+  const sv1 = achar(d.svMista, 'SV.XA.1'), seg = achar(d.svSegmentada, 'SV.XB.1');
+  assert.deepEqual([sv1.minimoVolume.valor, sv1.oficial, sv1.status.status], [77.5, 1, 'Bateu!']);
+  assert.deepEqual([seg.minimoVolume.valor, seg.oficial, seg.status.status], [90, 1, 'Bateu!']);
+  // e quem não bate a cobertura continua fora, em todos os níveis
   for (const nivel of ['gc', 'svMista', 'svSegmentada']) {
-    assert.ok(d[nivel].every((l) => l.oficial === null && l.status.status === '-'), nivel);
+    for (const l of d[nivel]) assert.equal(l.oficial !== null, l.gatilho.batido, l.codigo);
   }
 });
 
@@ -1348,12 +1343,10 @@ test('4C: ordem, Pos. 1..12, posição oficial e "Bateu!" só até a 6a oficial'
   assert.deepEqual(d.gc.map((l) => [l.pos, l.codigo]),
     [[1, 'IT_MO'], [2, 'G1'], [3, 'GU_PO'], [4, 'G2'], [5, 'G3'], [6, 'AP'], [7, 'AT'], [8, 'AN'], [9, 'RV'],
      [10, 'SL'], [11, 'PA_DI'], [12, 'UR_RI']]);
-  // 4H (regras v1.8): a posição oficial exige os DOIS pilares. Nesta fixture todas menos UR_RI batem o Skyy, mas só
-  // IT_MO (118,75%), G1 (100%) e GU_PO (100%) batem o volume de novembro: só as três recebem posição oficial
-  // (era 1..11 antes da v1.8), e Pos. e ordem não mudam.
-  assert.deepEqual(d.gc.map((l) => l.oficial), [1, 2, 3, null, null, null, null, null, null, null, null, null]);
-  assert.deepEqual(d.gc.filter((l) => l.status.status === 'Bateu!').map((l) => l.codigo), ['IT_MO', 'G1', 'GU_PO']);
-  assert.equal(linhaDe(d, 'G2').status.motivo, 'volume em 99,0%: precisa de 100%');
+  // v1.21: só a cobertura decide. Todas menos UR_RI batem o Skyy, então recebem posição oficial 1..11, com
+  // qualquer volume; o "Bateu!" para na 6a.
+  assert.deepEqual(d.gc.map((l) => l.oficial), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, null]);
+  assert.deepEqual(d.gc.filter((l) => l.status.status === 'Bateu!').map((l) => l.codigo), ['IT_MO', 'G1', 'GU_PO', 'G2', 'G3', 'AP']);
   // o limite de 6 com os dois pilares batidos: as oito sozinhas com volume de 129% a 122% (abaixo da trava, todas
   // batem); a ordem muda porque a Soma muda, e o "Bateu!" para na 6a posição oficial
   const SOZ_4H = ['G1', 'G2', 'G3', 'AP', 'AT', 'AN', 'RV', 'SL'].map((id, i) =>
@@ -1361,13 +1354,13 @@ test('4C: ordem, Pos. 1..12, posição oficial e "Bateu!" só até a 6a oficial'
   const d6 = montar4c({ gerencias: PARES.concat(SOZ_4H) });
   assert.deepEqual(d6.gc.map((l) => [l.pos, l.codigo, l.oficial]),
     [[1, 'G1', 1], [2, 'G2', 2], [3, 'G3', 3], [4, 'AP', 4], [5, 'AT', 5], [6, 'AN', 6], [7, 'RV', 7], [8, 'SL', 8],
-     [9, 'IT_MO', 9], [10, 'GU_PO', 10], [11, 'PA_DI', null], [12, 'UR_RI', null]]);
+     [9, 'IT_MO', 9], [10, 'GU_PO', 10], [11, 'PA_DI', 11], [12, 'UR_RI', null]]);
   const bateu = d6.gc.filter((l) => l.status.status === 'Bateu!').map((l) => l.codigo);
   assert.deepEqual(bateu, ['G1', 'G2', 'G3', 'AP', 'AT', 'AN']);
   assert.equal(bateu.length, Motor.REGRAS.premiadas.gc);         // o limite vem do motor, não deste teste
   assert.equal(d6.gc.find((l) => l.oficial === 7).status.motivo, 'suba 1 posição');
-  // PA_DI: Skyy batido (meta só de PA, 100; real 90 + 10 de DI = 100%) e volume em 75%: fica sem oficial
-  assert.deepEqual(linhaDe(d6, 'PA_DI').status, { status: '-', motivo: 'volume em 75,0%: precisa de 100%' });
+  // PA_DI: Skyy batido (meta só de PA, 100; real 90 + 10 de DI = 100%) e volume em 75%: tem oficial, fora das 6
+  assert.deepEqual(linhaDe(d6, 'PA_DI').status, { status: 'Bateu, fora do ranking', motivo: 'suba 5 posições' });
 });
 
 test('4C: desempate entre linhas com a mesma Soma pelo código da linha em minúsculas ("g1" antes de "gu_po")', () => {
@@ -2036,7 +2029,7 @@ test('4K tela: a coluna RANK e a contagem seguem os dois pilares do motor; nada 
   // a tela conta pelo gatilho dos dois pilares do motor, nunca pelo gatilho de Skyy sozinho
   assert.match(TPL, /const bateuPilares = \(l\)=>!!\(l\.gatilhoPilares&&l\.gatilhoPilares\.batido\)/);
   assert.doesNotMatch(TPL, /l\.gatilho&&l\.gatilho\.batido/);
-  assert.match(TPL, /com os dois pilares/);
+  assert.match(TPL, /com a cobertura batida/);
   assert.doesNotMatch(TPL, /gatilho pendente/);
   // 4N: a coluna exibida passa a ler a posição do RANKING do motor (l.pos), em todas as linhas; a oficial
   // (l.oficial) continua vindo do motor e decidindo o "Bateu!", sem ser exibida
@@ -2045,16 +2038,16 @@ test('4K tela: a coluna RANK e a contagem seguem os dois pilares do motor; nada 
   // 4K: o gatilho de volume por média saiu da tela, e com ele o número no cabeçalho do bloco Aperitivo
   assert.doesNotMatch(TPL, /gatilhoVolume/);
   assert.doesNotMatch(TPL, /mesesDoGatilhoVolume/);
-  // o mínimo de volume que a aba Regras cita vem do motor, nunca digitado
-  assert.match(TPL, /R\.minimoVolume\.minimo/);
+  // v1.21: a aba Regras não cita mais mínimo de volume
+  assert.doesNotMatch(TPL, /R\.minimoVolume/);
   const html = fs.readFileSync(GERADO, 'utf8');
-  assert.match(html, /minimoVolume: \{ minimo: 100 \}/);              // o mínimo da v1.11, sem meses
+  assert.match(html, /minimoVolume: \{ minimo: 100, exigido: false \}/); // v1.21: calculado, mas não exigido
   // o gatilho por média da 4H não existe mais no código embutido (a palavra só sobra no comentário de história
   // do motor, que conta de onde o mínimo veio)
   assert.doesNotMatch(html, /gatilhoVolume: \{|R\.gatilhoVolume|motor\.gatilhoVolume|function gatilhoVolume/);
   // a versão aqui acompanha o motor embutido (a 4K subiu para a v1.11; a 4M, para a v1.13)
   assert.match(html, new RegExp("versao: '" + Motor.REGRAS.versao.replace('.', '\\.') + "'"));
-  assert.equal(Motor.REGRAS.versao, '1.17'); // 4Q: v1.17 (troca de SV em outubro)
+  assert.equal(Motor.REGRAS.versao, '1.21'); // v1.21: só a cobertura habilita
 });
 
 // ===============================================================================================================
@@ -2106,12 +2099,12 @@ test('4L alertasDaTela: os alertas de DADO continuam em todos os cenários antes
   const semProd = A.alertasDaTela(Object.assign({}, d, {
     produtos: { ok: false, motivos: ['agrupador "Skyy" não publicado na API'] } }));
   assert.match(limpo(semProd), /Produtos do Campari não publicados/);
-  // mês de volume sem fonte: o aviso só fala do mínimo quando o mês é o VIGENTE (aqui, novembro)
+  // mês de volume sem fonte: só a soma fica incompleta (v1.21: o volume não tem mínimo)
   assert.equal(d.mesGatilho, 11);
   const semMes = A.alertasDaTela(Object.assign({}, d, { meses: [{ mes: 10, fonte: 'indisponivel', motivo: 'x' },
                                                                 { mes: 11, fonte: 'indisponivel', motivo: 'y' }] }));
   assert.match(limpo(semMes), /Novembro indisponível/);
-  assert.match(semMes.find((a) => a.titulo === 'Novembro indisponível').texto, /mínimo de volume fica indisponível/);
+  assert.doesNotMatch(semMes.find((a) => a.titulo === 'Novembro indisponível').texto, /mínimo de volume/);
   assert.doesNotMatch(semMes.find((a) => a.titulo === 'Outubro indisponível').texto, /mínimo de volume/);
   // cobertura de um mês indisponível, mês em prévia e mês que ainda não começou
   const base = limpo(A.alertasDaTela(d));
@@ -2219,19 +2212,20 @@ test('tela 4J/4K: a ordem das linhas não depende da coluna que saiu', () => {
   assert.deepEqual(d.gc.map((l) => l.pos), d.gc.map((_, i) => i + 1));
 });
 
-test('4K tela: o rodapé e a aba Regras falam de RANK e de mínimo de volume', () => {
+test('4K tela: o rodapé e a aba Regras falam de RANK e só da cobertura como gatilho (v1.21)', () => {
   // a busca é no que a tela ESCREVE (SEM_CSS): os comentários do <style> citam decisões antigas, que são
   // histórico do arquivo, não texto de tela
-  assert.match(SEM_CSS, /RANK: posição no ranking \(% Acum\. de Aperitivo\) · linha azul: ✓ Bateu! \(dois pilares e dentro das /);
+  assert.match(SEM_CSS, /RANK: posição no ranking \(% Acum\. de Aperitivo\) · linha azul: ✓ Bateu! \(cobertura e dentro das /);
   assert.match(SEM_CSS, /premiadas\) · desempate pela ordem alfabética do código/);
   assert.doesNotMatch(SEM_CSS, /RANK: posição oficial/);
   assert.doesNotMatch(SEM_CSS, /posição em cinza/);
   const regras = /function viewRegras\(\)\{[\s\S]*?\n\}/.exec(SEM_CSS)[0];
   assert.match(regras, /a coluna <strong style="color:var\(--gold\)">RANK<\/strong> numera todas as linhas/);
   assert.doesNotMatch(regras, /mostram só a posição oficial|a única coluna de posição/);
-  // o passo dos dois pilares descreve o MÍNIMO do mês vigente e diz que a soma só ordena o ranking
-  assert.match(regras, /Mínimo de '\+\s*'volume: o Aperitivo do mês vigente em '\+fmtPct\(R\.minimoVolume\.minimo\)/);
-  assert.match(regras, /a soma dos meses só '\+\s*'ordena o ranking/);
+  // v1.21: só a cobertura habilita; o volume só ordena
+  assert.match(regras, /só a cobertura de Skyy habilita/);
+  assert.match(regras, /não tem mínimo: ele só ordena o ranking/);
+  assert.doesNotMatch(regras, /dois pilares|algum pilar/);
   assert.doesNotMatch(regras, /na média de '\+mesesDoGatilhoVolume/);
   assert.doesNotMatch(regras, /posição em cinza/);
 });

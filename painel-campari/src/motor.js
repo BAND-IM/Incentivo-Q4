@@ -1,5 +1,5 @@
 /*
- * Motor de cálculo — Campari Club 2026 (Coca-Cola Bandeirantes) — regras v1.17 (docs/regras.md)
+ * Motor de cálculo — Campari Club 2026 (Coca-Cola Bandeirantes) — regras v1.21 (docs/regras.md)
  * Roda em Node (testes) e no navegador (painel HTML): window.MotorCampari.
  *
  * Toda regra de cálculo do painel fica só aqui: nenhuma fórmula no adaptador nem na tela.
@@ -49,6 +49,10 @@
  * UM mês do Aperitivo que entra no % Acum. entre duas SVs (troca de supervisores autorizada). Troca só o valor do
  * ranking (o % já travado) e refaz a soma; Meta, Real, Dif., % do mês, gatilho de Skyy e mínimo de volume não
  * mudam. A ordem, a posição oficial e o status saem depois, das funções de sempre.
+ * Regras v1.21, seções 2 e 5 (decisão da Karen de 29/12/2026): o mínimo de volume deixa de ser exigido
+ * (`REGRAS.minimoVolume.exigido`). "Bateu!" e a posição oficial dependem só do gatilho de cobertura de Skyy; o
+ * volume, somado nos três meses, só ordena o ranking. Onde se lê "os dois pilares" abaixo, com `exigido: false` vale
+ * só o de cobertura.
  *
  * Escala: % em pontos percentuais, SEM arredondar (142.2631… = 142,26…%); a tela trunca depois (regras, seção 7).
  */
@@ -59,7 +63,7 @@
   'use strict';
 
   const REGRAS = {
-    versao: '1.17',
+    versao: '1.21',
     meses: [10, 11, 12], // vigência: outubro, novembro e dezembro de 2026
     // Trava do % do mês de Aperitivo (regras, seção 3): 130% em outubro e novembro; dezembro sem trava (null).
     trava: { 10: 130, 11: 130, 12: null },
@@ -75,7 +79,9 @@
     // gatilho por média da v1.8): o % do MÊS VIGENTE — o mesmo % do ranking, já com a trava do mês — tem de chegar
     // a 100% no valor bruto. Não há meses nesta conta: não é média nem soma, é o mês vigente e só ele, por isso
     // a chave não tem `meses` (a soma dos % continua sendo a pontuação do ranking, seção 3).
-    minimoVolume: { minimo: 100 },
+    // Desde a v1.21 (decisão da Karen de 29/12/2026) ele NÃO é exigido: só a cobertura de Skyy habilita, e o volume
+    // só ranqueia. `exigido: false` tira o volume de `gatilhoPilares`; o % continua calculado, para consulta.
+    minimoVolume: { minimo: 100, exigido: false },
     // Posições premiadas de cada nível (regras, seção 5), usadas SÓ para decidir o "Bateu!": o painel não mostra
     // prêmio nenhum. Padrão do motor, como o gatilhoPontos do Desafio Q4: a regra em vigor não depende de arquivo
     // que pode faltar ou ficar ilegível. `statusLinha(linha, nivel, cfg)` aceita outro cfg para mudança futura.
@@ -323,10 +329,18 @@
    *     com valor (X e Y truncados em 1 casa); senão o motivo de "indisponível" do pilar que faltou (os dois,
    *     unidos por " e ", quando faltam os dois — premissa (d) da pendência 26, confirmada em 10/11/2026).
    * Pilar ausente conta como indisponível ("cobertura indisponível" / "volume indisponível"), nunca como batido.
+   * Com `minimoVolume.exigido` false (v1.21, a regra em vigor) só o de cobertura decide: o volume não entra nem no
+   * resultado nem no motivo.
    */
   function gatilhoPilares(gSkyy, mVolume, cfg) {
     const regras = cfg || REGRAS;
     const sk = ouIndisponivel(gSkyy, MOTIVOS.indisponivel), vo = ouIndisponivel(mVolume, MOTIVOS.volumeIndisponivel);
+    if (regras.minimoVolume.exigido === false) {
+      if (sk.batido) return { batido: true, indisponivel: false, motivo: null };
+      return falhouComValor(sk)
+        ? { batido: false, indisponivel: false, motivo: `cobertura em ${pct1(sk.valor)}%: precisa de ${texto(regras.gatilho.minimo)}%` }
+        : { batido: false, indisponivel: true, motivo: sk.motivo || MOTIVOS.indisponivel };
+    }
     if (sk.batido && vo.batido) return { batido: true, indisponivel: false, motivo: null };
     const fSk = falhouComValor(sk), fVo = falhouComValor(vo);
     const minSk = texto(regras.gatilho.minimo), minVo = texto(regras.minimoVolume.minimo);
