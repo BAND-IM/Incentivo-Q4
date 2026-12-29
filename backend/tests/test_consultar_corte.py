@@ -47,6 +47,7 @@ class TestConsultarCorte(unittest.TestCase):
         ap = lambda c, lado: doc["cortes"][c][lado]["111"]["aperitivos"]  # noqa: E731
         self.assertEqual(ap(CM.DATA, "ate")[0], 10)
         self.assertEqual(ap("DT_TESTE", "ate")[0], 15)       # o último dia conta
+        self.assertEqual(ap("DT_TESTE", "no_dia"), [5, 1])
         self.assertEqual(ap("DT_TESTE", "depois"), [7, 1])
         self.assertEqual(doc["mes_inteiro"]["111"]["aperitivos"][0], 22)   # nota cancelada fora do volume
         self.assertEqual(doc["cortes"]["DT_TESTE"]["ate"]["111"]["skyy"], [2, 1])

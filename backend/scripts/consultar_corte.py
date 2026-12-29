@@ -6,8 +6,8 @@ Uso (na pasta backend/, com o .env preenchido, ou no workflow "Consultar corte p
     python scripts/consultar_corte.py --anomes 202612 --ate 2026-12-24 --colunas DATA_MOVIMENTO OUTRA_DATA
 
 Para cada coluna de data, faz as MESMAS consultas da API (fontes.carregar_volume_real e carregar_cobertura_real),
-só com uma condição a mais no $filter: a data. Nada é estimado nem ajustado. São três recortes: até o corte, depois
-do corte e o mês inteiro; o volume dos dois primeiros tem de fechar com o do mês inteiro, e a diferença (linha sem
+só com uma condição a mais no $filter: a data. Nada é estimado nem ajustado. São quatro recortes: até o corte, só no
+dia do corte (já contido no primeiro), depois do corte e o mês inteiro; o volume de até + depois tem de fechar com o do mês inteiro, e a diferença (linha sem
 data) é informada, nunca distribuída.
 
 Saída: saida/corte/corte.json, só com código de rota e totais. Nenhum código ou nome de cliente é gravado nem impresso.
@@ -83,11 +83,12 @@ def literal(cons, coluna: str, anomes: str):
     raise ValueError(f"{coluna}: nenhum valor no formato aaaammdd ou aaaa-mm-dd na amostra do mês")
 
 
-def filtros(cons, coluna: str, anomes: str, ate: date) -> tuple[str, str]:
-    """($filter até o corte, inclusive; $filter depois do corte). Com hora, compara com o começo do dia seguinte."""
+def filtros(cons, coluna: str, anomes: str, ate: date) -> tuple[str, str, str]:
+    """($filter até o corte, inclusive; depois do corte; só no dia do corte). Com hora, compara com o começo do dia seguinte."""
     lit = literal(cons, coluna, anomes)
     seguinte = lit(date.fromordinal(ate.toordinal() + 1))
-    return f"{coluna} ge {lit(PRIMEIRA_DATA)} and {coluna} lt {seguinte}", f"{coluna} ge {seguinte}"
+    return f"{coluna} ge {lit(PRIMEIRA_DATA)} and {coluna} lt {seguinte}", f"{coluna} ge {seguinte}", \
+        f"{coluna} ge {lit(ate)} and {coluna} lt {seguinte}"
 
 
 def medir(cons, anomes: str, gcs: list[str], extra: str | None) -> dict:
@@ -120,11 +121,12 @@ def consultar(cons, anomes: str, ate: date, colunas: list[str]) -> dict:
     gcs = fontes.carregar_clientes(cons)[1]
     doc["mes_inteiro"] = medir(cons, anomes, gcs, None)
     for c in colunas:
-        f_ate, f_depois = filtros(cons, c, anomes, ate)
+        f_ate, f_depois, f_dia = filtros(cons, c, anomes, ate)
         antes, depois = medir(cons, anomes, gcs, f_ate), medir(cons, anomes, gcs, f_depois)
         sem_data = {p: round(total(doc["mes_inteiro"], p)[0] - total(antes, p)[0] - total(depois, p)[0], 2)
                     for p in PRODUTOS}
-        doc["cortes"][c] = {"ate": antes, "depois": depois, "volume_sem_data": sem_data}
+        doc["cortes"][c] = {"ate": antes, "depois": depois, "no_dia": medir(cons, anomes, gcs, f_dia),
+                             "volume_sem_data": sem_data}
     return doc
 
 
@@ -136,7 +138,8 @@ def resumo(doc: dict) -> str:
         linhas += ["", "| Recorte | Produto | Volume | Clientes cobertos (soma das rotas) |", "|---|---|---|---|"]
         recortes = [("mês inteiro", doc["mes_inteiro"])]
         for c, r in doc["cortes"].items():
-            recortes += [(f"{c} até o corte", r["ate"]), (f"{c} depois do corte", r["depois"])]
+            recortes += [(f"{c} até o corte", r["ate"]), (f"{c} só no dia do corte", r["no_dia"]),
+                         (f"{c} depois do corte", r["depois"])]
         for nome, medida in recortes:
             for p in PRODUTOS:
                 v, n = total(medida, p)
