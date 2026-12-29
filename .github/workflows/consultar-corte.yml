@@ -1,0 +1,56 @@
+# Consulta SÓ DE LEITURA ao Datasphere: Real e cobertura de Aperitivo e Skyy com corte por data
+# (backend/scripts/consultar_corte.py). Só roda à mão, não grava no repositório e não publica nada no site.
+# O repositório é público: o resultado tem só código de rota e totais, nunca cliente.
+name: Consultar corte por data
+
+on:
+  workflow_dispatch:
+    inputs:
+      anomes:
+        description: "Mês (AAAAMM)"
+        default: "202612"
+      ate:
+        description: "Último dia que conta (AAAA-MM-DD)"
+        default: "2026-12-24"
+      colunas:
+        description: "Colunas de data do corte, separadas por espaço (vazio: só lista as datas do modelo)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATASPHERE_TENANT_URL: ${{ vars.DATASPHERE_TENANT_URL }}
+      DATASPHERE_TOKEN_URL: ${{ vars.DATASPHERE_TOKEN_URL }}
+      DATASPHERE_SPACE: ${{ vars.DATASPHERE_SPACE }}
+      DATASPHERE_ASSET: ${{ vars.DATASPHERE_ASSET }}
+      DATASPHERE_CLIENT_ID: ${{ secrets.DATASPHERE_CLIENT_ID }}
+      DATASPHERE_CLIENT_SECRET: ${{ secrets.DATASPHERE_CLIENT_SECRET }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Consultar
+        working-directory: backend
+        env:
+          ANOMES: ${{ inputs.anomes }}
+          ATE: ${{ inputs.ate }}
+          COLUNAS: ${{ inputs.colunas }}
+        run: |
+          read -ra COLS <<< "$COLUNAS"
+          python scripts/consultar_corte.py --anomes "$ANOMES" --ate "$ATE" --colunas "${COLS[@]}"
+          cat saida/corte/resumo.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corte
+          path: backend/saida/corte/
+          retention-days: 7
