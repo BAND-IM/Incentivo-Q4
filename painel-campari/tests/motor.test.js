@@ -19,9 +19,9 @@ const M = require('../src/motor.js');
 // três textos de selo passam a sair de `STATUS` — a RANK de todas as linhas e a linha azul são tela (adaptador).
 // A 4O (v1.15) e a 4P (v1.16) não mexeram no motor, que ficou na v1.14. A 4Q sobe para a v1.17 (16/11/2026):
 // `trocarPercentualDeMes` (troca do % de outubro entre duas SVs, seção 3.1).
-test('motor carrega no Node e exporta versaoRegras 1.21', () => {
-  assert.equal(M.versaoRegras, '1.21');
-  assert.equal(M.REGRAS.versao, '1.21');
+test('motor carrega no Node e exporta versaoRegras 1.22', () => {
+  assert.equal(M.versaoRegras, '1.22');
+  assert.equal(M.REGRAS.versao, '1.22');
 });
 
 // A etapa 4B acrescentou `corDoPercentual` (cor do quadradinho do % de cobertura), a 4C `somarGrupo` (a soma da
@@ -46,7 +46,7 @@ test('no navegador o motor fica em window.MotorCampari', () => {
   const janela = {};
   janela.self = janela;
   vm.runInNewContext(codigo, janela);
-  assert.equal(janela.MotorCampari.versaoRegras, '1.21');
+  assert.equal(janela.MotorCampari.versaoRegras, '1.22');
   assert.equal(typeof janela.MotorCampari.percentualMes, 'function');
 });
 

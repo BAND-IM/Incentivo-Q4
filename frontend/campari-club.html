@@ -295,11 +295,11 @@ button{cursor:pointer}
 .foot #rod{flex:none;text-align:right}
 .vazio{margin:auto;text-align:center;font-size:20px;color:var(--muted);padding:40px}
 
-/* Encerramento (regras v1.20, seção 12): só a arte do fundo e a mensagem. */
-.encerrado{position:absolute;left:0;right:0;top:148px;bottom:0;display:none;align-items:center;justify-content:center;padding:0 160px}
-.encerrado p{padding:56px 80px;border-radius:24px;background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--red);font-family:var(--cond);font-weight:800;font-size:64px;line-height:1.2;text-align:center;text-wrap:balance}
+/* Encerramento (regras v1.22, seção 12): véu e mensagem por cima do painel, que continua visível. O véu não pega
+   clique: abas, filtros e páginas funcionam por baixo dele. */
+.encerrado{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:100px 160px 0;background:rgba(2,12,36,.45);pointer-events:none}
+.encerrado p{max-width:900px;padding:24px 40px;border-radius:24px;background:rgba(4,20,56,.5);text-shadow:0 2px 14px #000,0 0 4px #000;border:1px solid var(--line);border-top:6px solid var(--red);font-family:var(--cond);font-weight:800;font-size:58px;line-height:1.2;text-align:center;text-wrap:balance}
 #stage.fechado .encerrado{display:flex}
-#stage.fechado .nav,#stage.fechado .info,#stage.fechado .faixa,#stage.fechado .view,#stage.fechado .foot{display:none}
 </style>
 </head>
 <body>
@@ -326,7 +326,7 @@ button{cursor:pointer}
 </div>
 
 <script>/*
- * Motor de cálculo — Campari Club 2026 (Coca-Cola Bandeirantes) — regras v1.21 (docs/regras.md)
+ * Motor de cálculo — Campari Club 2026 (Coca-Cola Bandeirantes) — regras v1.22 (docs/regras.md)
  * Roda em Node (testes) e no navegador (painel HTML): window.MotorCampari.
  *
  * Toda regra de cálculo do painel fica só aqui: nenhuma fórmula no adaptador nem na tela.
@@ -390,7 +390,7 @@ button{cursor:pointer}
   'use strict';
 
   const REGRAS = {
-    versao: '1.21',
+    versao: '1.22',
     meses: [10, 11, 12], // vigência: outubro, novembro e dezembro de 2026
     // Trava do % do mês de Aperitivo (regras, seção 3): 130% em outubro e novembro; dezembro sem trava (null).
     trava: { 10: 130, 11: 130, 12: null },
@@ -1123,16 +1123,20 @@ const CONFIG = {
 
 /*
  * Encerramento do incentivo (28/12/2026; regras v1.20, seção 12): só contam as vendas até 24/12/2026.
- *   - `telaFechada`: true = a página mostra só `mensagem` e não carrega nem calcula nada. Para reabrir com o
- *     resultado final: false, depois do fechamento oficial das notas, e rodar o build;
+ *   - `aviso`: true = o painel aparece inteiro e navegável, com um véu e a `mensagem` por cima (regras v1.22).
+ *     Para tirar o aviso com o resultado final: false e rodar o build;
  *   - `corte`: o mês do corte sai SEMPRE deste arquivo (volume e cobertura), nunca da API nem do
- *     fechado/AAAAMM.json, que continuam somando as vendas de depois de 24/12. Mesmo formato do fechado.
+ *     fechado/AAAAMM.json, que continuam somando as vendas de depois de 24/12. Mesmo formato do fechado. Desde a
+ *     v1.22 o workflow o regrava com os pedidos até 24/12 e o status de hoje das notas, até todas fecharem
+ *     (backend/scripts/atualizar_corte_campari.py). Ele também é o mês vigente e o "Dados de" da tela.
  */
 const ENCERRAMENTO = {
-  telaFechada: true,
+  aviso: true,
   mensagem: 'Incentivo Encerrado - Resultado após o fechamento oficial das notas',
   corte: { anomes: '202612', vendasAte: '2026-12-24', arquivo: './campari-corte-202612.json' },
 };
+/** '2026-12-24' -> '24/12/2026'. */
+const dataBr = (iso) => String(iso).split('-').reverse().join('/');
 /** CONFIG com o corte do encerramento: é o que a tela passa a `carregarRanking`. */
 const configComCorte = (cfg, enc) => Object.assign({}, cfg || CONFIG, { corte: (enc || ENCERRAMENTO).corte });
 /** Mês do corte -> fonte 'fechado' no arquivo do corte; outro mês, ou cfg sem `corte`: null. */
@@ -1637,8 +1641,14 @@ function montarDados(entrada, cfg, motor) {
   const base = entrada.base || BaseCanaisAqui();
   const ajustes = Object.assign({ canais: {}, canaisSV: {}, trocas: [], soNaSupervisao: [], avisos: [] }, entrada.ajustes || {});
   const produtos = localizarProdutos(index, cfg);
-  const comum = { mesReferencia: index.mes_referencia || null, calendario: index.calendario || null,
-                  atualizadoEm: index.atualizado_em || null, simulado: index.simulado === true, produtos };
+  // Encerrado (v1.22): o mês vigente é o do corte, inclusive depois da virada da API, e a hora é a do arquivo dele
+  const doCorte = cfg.corte ? (entrada.fechados || {})[cfg.corte.anomes] : null;
+  const corte = ehObjeto(doCorte) && !(doCorte instanceof Error)
+    ? { vendasAte: cfg.corte.vendasAte, atualizadoEm: doCorte.atualizado_em || null,
+        notasFechadas: (doCorte.corte || {}).notas_fechadas === true } : null;
+  const comum = { corte, mesReferencia: corte ? { anomes: cfg.corte.anomes, rotulo: doCorte.rotulo || null } : index.mes_referencia || null,
+                  calendario: corte ? null : index.calendario || null,
+                  atualizadoEm: corte ? corte.atualizadoEm : index.atualizado_em || null, simulado: index.simulado === true, produtos };
   if (!produtos.ok) {
     return Object.assign({ ok: false, erro: 'Produtos do Campari ainda não publicados (' + produtos.motivos.join('; ') + ')',
                            avisos: [], meses: [], mesesCobertura: [], mesGatilho: null, gc: [], gcApi: [], svMista: [],
@@ -2285,6 +2295,10 @@ function alertasDaTela(dados, cfg, motor) {
       // mês de volume sem fonte: só a soma do ranking fica incompleta (desde a v1.21 o volume não tem mínimo)
       add('aviso', maiusc1(NOMES_MES[m.mes]) + ' indisponível',
           (m.motivo || 'mês sem fonte') + '. A soma das linhas fica incompleta.');
+    } else if (m.estado === 'previa' && dados.corte && dados.mesReferencia.anomes === m.anomes) {
+      add('nota', maiusc1(NOMES_MES[m.mes]) + (dados.corte.notasFechadas ? ' com as notas fechadas' : ' em prévia'),
+          'Só contam os pedidos lançados até ' + dataBr(dados.corte.vendasAte) + '. O Real soma as notas acertadas e em aberto' +
+          (dados.corte.notasFechadas ? '; não há mais nota em aberto.' : ' e muda quando uma nota é cancelada, até todas fecharem.'));
     } else if (m.estado === 'previa') {
       add('nota', maiusc1(NOMES_MES[m.mes]) + ' em prévia',
           'Os números ainda mudam até o Back Office marcar o flash de vendas; o mês segue a chave do faturamento.');
@@ -2303,7 +2317,7 @@ function alertasDaTela(dados, cfg, motor) {
 }
 
 if (typeof module === 'object' && module.exports) {
-  module.exports = { CONFIG, ENCERRAMENTO, configComCorte, localizarProdutos, carregarDados, fontesDosMeses, fontesDaCobertura, coberturaDoFechado,
+  module.exports = { CONFIG, ENCERRAMENTO, configComCorte, dataBr, localizarProdutos, carregarDados, fontesDosMeses, fontesDaCobertura, coberturaDoFechado,
                      lerFechado, gruposDoRankingGC, tabelaDaLinha, montarDados, carregarRanking, lerAjustes,
                      ajustesDeCanal, rotasSoNaSupervisaoDoAjuste, trocasDoAjuste, mapaCanal,
                      canaisDosSVs, validarCanalRota, svNome,
@@ -2337,8 +2351,8 @@ function fit(){ const p=escalaDoPalco(innerWidth, innerHeight), sg=$('stage');
   sg.style.setProperty('--s', p.escala); sg.style.width=p.largura+'px'; sg.style.height=p.altura+'px'; }
 fit(); addEventListener('resize', fit);
 
-/* Encerramento (regras v1.20, seção 12): a página para aqui, sem ler a API nem calcular nada. */
-if(ENCERRAMENTO.telaFechada){ $('encerrado').textContent=ENCERRAMENTO.mensagem; $('stage').classList.add('fechado'); return; }
+/* Encerramento (regras v1.22, seção 12): a mensagem entra antes da carga, e o painel aparece por baixo. */
+if(ENCERRAMENTO.aviso){ $('encerrado').textContent=ENCERRAMENTO.mensagem; $('stage').classList.add('fechado'); }
 
 const ABAS = [
   { id:'gc', nome:'Ranking GC' }, { id:'sv', nome:'Supervisão' }, { id:'rt', nome:'Consultor' },
@@ -2386,7 +2400,8 @@ const mesesDoGatilho = listar(R.gatilho.meses);
    Regras v1.21 (decisão da Karen de 29/12/2026): o mínimo de volume não é mais exigido; só a cobertura decide. */
 const bateuPilares = (l)=>!!(l.gatilhoPilares&&l.gatilhoPilares.batido);
 const limites = Object.keys(R.premiadas).map((k)=>NOME_NIVEL[k]+': '+R.premiadas[k]).join(' · ');
-$('rodesq').innerHTML = 'Real: vendido até ontem · Online: venda de hoje · "Hoje" em turquesa: atingiu a meta dia · '+
+$('rodesq').innerHTML = (D.corte ? 'Real: pedidos lançados até '+esc(dataBr(D.corte.vendasAte))+', notas acertadas e em aberto · '
+  : 'Real: vendido até ontem · Online: venda de hoje · "Hoje" em turquesa: atingiu a meta dia · ')+
   'RANK: posição no ranking (% Acum. de Aperitivo) · linha azul: ✓ Bateu! (cobertura e dentro das '+
   'premiadas) · desempate pela ordem alfabética do código';
 $('rod').innerHTML = 'Regras v'+esc(M.versaoRegras)+' · fonte: API (./api/v1/)';

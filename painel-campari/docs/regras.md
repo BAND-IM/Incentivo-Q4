@@ -1,7 +1,11 @@
-# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.21 (29/12/2026)
+# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.22 (29/12/2026)
 
 Fonte de verdade do painel Campari Club (`painel-campari/docs/regras.md`). Itens marcados com ⚠️ são
 interpretações a confirmar (seção 10): use-os como estão descritos e sinalize no painel; não decida.
+
+**v1.22 (29/12/2026):** **o corte é a data do pedido e o Real segue o status das notas** (seção 12). Contam os pedidos lançados até
+24/12/2026, com nota acertada ou em aberto; nota cancelada sai sozinha, até não haver mais nota em aberto. O painel volta a ficar
+visível, com a mensagem de encerramento por cima. Decisões da Karen em 29/12/2026. Nenhuma fórmula muda.
 
 **v1.21 (29/12/2026):** **só a cobertura de Skyy habilita** (seções 1, 2.2 e 5). O mínimo de 100% no volume de Aperitivo do mês
 vigente (v1.11) **deixa de ser exigido**: "✓ Bateu!" = gatilho de Skyy **e** posição oficial dentro das premiadas. O volume, na soma
@@ -348,20 +352,22 @@ previsão 12/11/2026.
 
 Orçamento, custo dos prêmios e valores de premiação.
 
-## 12. Encerramento (decisão de 28/12/2026)
+## 12. Encerramento (decisões de 28 e 29/12/2026)
 
-- **Vendas que contam:** até **24/12/2026**, inclusive. Venda de 25/12 em diante não entra no volume de Aperitivo nem na
-  cobertura de Skyy.
-- **Tela:** o link mostra só "Incentivo Encerrado - Resultado após o fechamento oficial das notas", sem ranking e sem ler a API.
-- **Onde fica a trava:** `frontend/campari-corte-202612.json` (formato do `fechado/AAAAMM.json`, só com Aperitivo e Skyy). Com
-  ele, dezembro nunca vem da API nem do `fechado/202612.json`, que continuam somando as vendas até 31/12 para o Desafio Q4.
-- **De onde saiu:** Real publicado em 28/12/2026 07:00 (commit `0a84a0c`), igual rota a rota ao de 26/12/2026 13:40, a 1ª
-  publicação de dezembro depois do dia 24. Entre as duas não entrou venda. Total Band: Aperitivo 152.314,3 (meta 69.980,5); cobertura
-  de Skyy 1.302 (meta 1.500).
+- **O que conta:** pedidos **lançados até 24/12/2026**, inclusive (`DTA_PED_Pedido`), mesmo que faturados depois. Pedido de 25/12 em
+  diante não entra no volume de Aperitivo nem na cobertura de Skyy.
+- **Real:** notas **Acertado** e **Em Aberto** desses pedidos, na posição da última atualização. Nota cancelada sai do Real; pedido
+  sem nota não entra.
+- **Onde fica:** `frontend/campari-corte-202612.json` (formato do `fechado/AAAAMM.json`, só com Aperitivo e Skyy). Com ele, dezembro
+  nunca vem da API nem do `fechado/202612.json`, que continuam somando as vendas até 31/12 para o Desafio Q4.
+- **Atualização:** `backend/scripts/atualizar_corte_campari.py`, a cada rodada do workflow "Atualizar dados". Só o Real muda: meta,
+  rotas e mesa ficam como estavam em 28/12/2026. Leitura que não fecha não grava, e fica o Real anterior.
+- **Fim:** quando nenhuma nota do corte estiver Em Aberto, o arquivo recebe `corte.notas_fechadas: true` e a consulta para. Nota
+  cancelada depois disso só entra se alguém voltar esse campo para `false`, por PR.
+- **Tela:** o painel fica visível e navegável, com um véu e a mensagem "Incentivo Encerrado - Resultado após o fechamento oficial
+  das notas" por cima (`ENCERRAMENTO.aviso`, no adaptador). Para tirar o aviso: `false` e build. "Dados de" é a hora do arquivo do
+  corte, e dezembro continua sendo o mês vigente depois da virada da API.
 - **Meta:** a de dezembro inteiro, sem proporcionalizar pelo corte.
-- **SV:** no corte, como em todo mês fechado, o SV é a soma das rotas já arredondadas em 1 casa; o % pode variar na 2ª casa em
-  relação à API do mês aberto. Conferido em 28/12/2026: mesma ordem e mesmos selos nos três rankings.
-- ⚠️ **Falta para o resultado final:** nota de até 24/12 cancelada ou retornada depois de 28/12 **não** sai sozinha do arquivo.
-  Depois do fechamento oficial, o arquivo precisa ser refeito só com as notas de até 24/12 e o status final delas. Só então
-  `ENCERRAMENTO.telaFechada` (adaptador) vira `false`. Se isso for em janeiro, conferir também a coluna Dez: ela depende de
-  dezembro ser o mês de referência da API.
+- **SV:** no corte, como em todo mês fechado, o SV é a soma das rotas já arredondadas em 1 casa.
+- **Referência:** em 29/12/2026 14:09, Aperitivo 147.011,7 (58.248,6 em aberto) e cobertura de Skyy 1.294. No corte de 24/12, a data
+  do pedido e a da emissão da nota davam o mesmo Real em todas as rotas.

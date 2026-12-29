@@ -110,6 +110,7 @@ publicada como JSONs estáticos no GitHub Pages, mais o **painel Desafio Q4**, q
 | `backend/scripts/servir.py` | sobe o site local como no Pages | — |
 | `backend/scripts/diagnosticar_real.py` | compara o Real da API com o Real do SAC; só leitura | pessoas (PR) |
 | `backend/scripts/consultar_corte.py` | Real e cobertura de Aperitivo e Skyy com corte por data (nota, pedido); só leitura, também pelo workflow manual `consultar-corte.yml` | pessoas (PR) |
+| `backend/scripts/atualizar_corte_campari.py` | regrava o Real do corte do Campari Club (pedidos até 24/12, status de hoje das notas) | pessoas (PR) |
 | `backend/scripts/reabrir_fechado.py` | volta um mês fechado de oficial para prévia (ajuste único) | pessoas (PR) |
 | `backend/tests/` | testes do back-end, sem rede | pessoas (PR) |
 | `painel-q4/src/` | `motor.js` (cálculo, com a troca de apuração `trocarApuracaoDoMes` e o mês com um pilar sem fonte `mesesPilarIncompleto`/`acumuladoProvisorio`), `adapter.js` (API→motor, `CONFIG` com `pilaresConfig` e `missoesConfig`, Missões Guiadas (`missoesDoMes`, `somaDasMissoes`, `fonteDasMissoes`, `arquivoDasMissoes`, `missoesDoFechado`, **`fonteDoMesDasMissoes`** (porta única da fonte de cada mês), `estadoMissoes`, `missoesEstrat`), textos do mês provisório (`etiquetaProvisorio`, `textoProvisorioJunto`, `mesesProvisorios`, `rotuloProvisorio`, `textoRodapeProvisorio`, `linhasDoPilarIncompleto`), consulta do fechamento, pontos da Band da aba Estratégicos (`pontosBand`) e gerador de `.xlsx`), `app.tpl.html` (tela) | pessoas (PR) |
@@ -123,7 +124,7 @@ publicada como JSONs estáticos no GitHub Pages, mais o **painel Desafio Q4**, q
 | `painel-campari/docs/regras.md` | **fonte de verdade das regras do Campari Club** | pessoas (PR) |
 | `painel-campari/tests/` | testes do motor e do adaptador do Campari Club | pessoas (PR) |
 | `frontend/campari-club.html` | painel Campari Club pronto | **gerado** por `painel-campari/scripts/build.py` |
-| `frontend/campari-corte-202612.json` | dezembro do Campari Club travado nas vendas até 24/12/2026 (formato do `fechado/`) | pessoas (PR), só no fechamento oficial |
+| `frontend/campari-corte-202612.json` | dezembro do Campari Club com os pedidos até 24/12/2026 (formato do `fechado/`) | **só o workflow** "Atualizar dados", até as notas fecharem |
 | `frontend/ajustes.json` | ajustes do admin (pilares, missões do mês, canais, confrontos, agrupadores, flash de vendas fechado, **`trocasSV`**: trocas de apuração entre supervisões, **`rotasSoNaSupervisao`**: rotas virtuais sem linha própria) e a chave `campari` do Campari Club (troca de SV) | só por **PR**: do botão da Administração do Q4; `trocasSV` e a chave `campari`, editadas à mão no PR (`rotasSoNaSupervisao` também) |
 | `.github/workflows/` | `atualizar-dados.yml`, `deploy-pages.yml`, `testes.yml` | pessoas (PR) |
 
@@ -144,7 +145,7 @@ node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js
 # testes do painel Campari Club — 295 testes (88 do motor, 207 do adaptador)
 node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js
 
-# testes do back-end — 314 testes, sem rede (Datasphere falso e simulado)
+# testes do back-end — 318 testes, sem rede (Datasphere falso e simulado)
 cd backend && python -m unittest discover -s tests -t .
 
 # Real do Total Band da API x Real do SAC (só leitura; relatório em saida/descoberta/)
@@ -421,16 +422,17 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
   atrás do %, com o tier vindo de `motor.faixaPontos` (o `% Refri` continua sem quadradinho). A linha TOTAL deixou de
   ter paleta própria e usa a `.trow.gtot` compartilhada. Nenhum número da tabela mudou.
 
-### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.21 de 29/12/2026)
+### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.22 de 29/12/2026)
 
 - **Só a cobertura habilita (29/12/2026, decisão da Karen; regras v1.21, seções 2 e 5):** "Bateu!" e posição oficial dependem
   **só** do gatilho de cobertura de Skyy (média simples de nov e dez ≥ 100%). O volume, na soma dos três meses, só ordena.
   `REGRAS.minimoVolume.exigido = false` desliga o mínimo em `gatilhoPilares`; o % continua calculado. Onde este arquivo fala em
   "dois pilares" ou "mínimo de volume" para o Campari, é o histórico: vale esta regra.
 
-- **Encerrado (28/12/2026; regras v1.20, seção 12):** só contam as vendas até 24/12/2026. `ENCERRAMENTO` (adaptador) fecha a
-  tela, que mostra só a mensagem e não lê a API, e manda dezembro sair sempre de `frontend/campari-corte-202612.json`, nunca da
-  API nem do `fechado/202612.json`. Reabrir (`telaFechada: false`) só com o arquivo refeito depois do fechamento das notas.
+- **Encerrado (28 e 29/12/2026; regras v1.22, seção 12):** contam os **pedidos lançados até 24/12/2026** (`DTA_PED_Pedido`), com nota
+  Acertado ou Em Aberto. Dezembro sai sempre de `frontend/campari-corte-202612.json`, nunca da API nem do `fechado/202612.json`; o
+  workflow "Atualizar dados" regrava o Real dele a cada rodada (`backend/scripts/atualizar_corte_campari.py`) até não haver nota em
+  aberto (`corte.notas_fechadas`). O painel fica visível, com a mensagem por cima (`ENCERRAMENTO.aviso`).
 
 - **Motor único, como no Q4:** % do mês, trava, soma, ordem, posição, gatilho, mínimo de volume, posição oficial,
   status e meta dia de cobertura só em `painel-campari/src/motor.js`. O adaptador lê a API e entrega; a tela só lê o resultado.
@@ -876,7 +878,7 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
    mudança esperada.
 3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 263 passando; e
    `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 295 passando.
-4. `cd backend && python -m unittest discover -s tests -t .` — 314 passando.
+4. `cd backend && python -m unittest discover -s tests -t .` — 318 passando.
 5. Painel aberto (`servir.py`) sem erro novo no console.
 6. O diff **não** contém `api/v1/` nem `frontend/ajustes.json` (exceção: PR que muda de propósito a chave `campari`,
    e só ela mais o `atualizado_em`).
