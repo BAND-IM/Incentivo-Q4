@@ -1,7 +1,10 @@
-# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.22 (29/12/2026)
+# Campari Club 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v1.23 (31/12/2026)
 
 Fonte de verdade do painel Campari Club (`painel-campari/docs/regras.md`). Itens marcados com ⚠️ são
 interpretações a confirmar (seção 10): use-os como estão descritos e sinalize no painel; não decida.
+
+**v1.23 (31/12/2026):** **o véu e a mensagem de encerramento saem da tela** (seção 12), por decisão da Karen. O corte, o Real e as
+fórmulas não mudam.
 
 **v1.22 (29/12/2026):** **o corte é a data do pedido e o Real segue o status das notas** (seção 12). Contam os pedidos lançados até
 24/12/2026, com nota acertada ou em aberto; nota cancelada sai sozinha, até não haver mais nota em aberto. O painel volta a ficar
@@ -352,7 +355,7 @@ previsão 12/11/2026.
 
 Orçamento, custo dos prêmios e valores de premiação.
 
-## 12. Encerramento (decisões de 28 e 29/12/2026)
+## 12. Encerramento (decisões de 28, 29 e 31/12/2026)
 
 - **O que conta:** pedidos **lançados até 24/12/2026**, inclusive (`DTA_PED_Pedido`), mesmo que faturados depois. Pedido de 25/12 em
   diante não entra no volume de Aperitivo nem na cobertura de Skyy.
@@ -364,8 +367,8 @@ Orçamento, custo dos prêmios e valores de premiação.
   rotas e mesa ficam como estavam em 28/12/2026. Leitura que não fecha não grava, e fica o Real anterior.
 - **Fim:** quando nenhuma nota do corte estiver Em Aberto, o arquivo recebe `corte.notas_fechadas: true` e a consulta para. Nota
   cancelada depois disso só entra se alguém voltar esse campo para `false`, por PR.
-- **Tela:** o painel fica visível e navegável, com um véu e a mensagem "Incentivo Encerrado - Resultado após o fechamento oficial
-  das notas" por cima (`ENCERRAMENTO.aviso`, no adaptador). Para tirar o aviso: `false` e build. "Dados de" é a hora do arquivo do
+- **Tela:** desde 31/12/2026 o painel abre limpo, sem véu nem mensagem (`ENCERRAMENTO.aviso: false`, no adaptador). Enquanto houver
+  nota em aberto, Regras > Dados e alertas avisa que o Real ainda muda. "Dados de" é a hora do arquivo do
   corte, e dezembro continua sendo o mês vigente depois da virada da API.
 - **Meta:** a de dezembro inteiro, sem proporcionalizar pelo corte.
 - **SV:** no corte, como em todo mês fechado, o SV é a soma das rotas já arredondadas em 1 casa.

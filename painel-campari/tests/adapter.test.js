@@ -2047,7 +2047,7 @@ test('4K tela: a coluna RANK e a contagem seguem os dois pilares do motor; nada 
   assert.doesNotMatch(html, /gatilhoVolume: \{|R\.gatilhoVolume|motor\.gatilhoVolume|function gatilhoVolume/);
   // a versão aqui acompanha o motor embutido (a 4K subiu para a v1.11; a 4M, para a v1.13)
   assert.match(html, new RegExp("versao: '" + Motor.REGRAS.versao.replace('.', '\\.') + "'"));
-  assert.equal(Motor.REGRAS.versao, '1.22');
+  assert.equal(Motor.REGRAS.versao, '1.23');
 });
 
 // ===============================================================================================================
@@ -2812,8 +2812,8 @@ test('encerramento: o arquivo do corte é lido pelo adaptador e as rotas fecham 
   assert.equal(soma(Object.values(k.gc), 'real'), k.empresa.real);
 });
 
-test('encerramento: o painel fica visível e navegável, com a mensagem por cima', () => {
-  assert.equal(A.ENCERRAMENTO.aviso, true);
+test('encerramento: o painel abre limpo, sem a mensagem por cima (v1.23)', () => {
+  assert.equal(A.ENCERRAMENTO.aviso, false);
   assert.equal(A.ENCERRAMENTO.mensagem, 'Incentivo Encerrado - Resultado após o fechamento oficial das notas');
   for (const texto of [TPL, fs.readFileSync(GERADO, 'utf8')]) {
     const aviso = texto.indexOf('if(ENCERRAMENTO.aviso)'), carga = texto.indexOf('await carregarRanking(');
