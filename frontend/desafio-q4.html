@@ -648,6 +648,9 @@ button{background:none;border:0;cursor:pointer}
     // gerências continuam só com volume. Os pontos de cada mês seguem aparecendo, mas quem decide é a soma do
     // trimestre, sobre os mesmos 5 pilares da aba (com Missões Guiadas).
     gatilhoPontos: { SV: 45, RT: 20, BAND: 40 },
+    // Mês com mínimo próprio (31/12/2026): outubro foi apurado com 17 para o Consultor; novembro e dezembro usam o
+    // mínimo geral acima. Vale por cima do geral, inclusive do `ajustes.json`, que não tem mês. Leia por `minimoPontos`.
+    gatilhoPontosMes: { 10: { RT: 17 } },
     bonusConfronto: 5,
     premiadas: { SV: { Mista: 12, Segmentada: 2 }, RT: { Mista: 40, Segmentada: 10 } },
     cargos: ['SV', 'RT'],
@@ -768,6 +771,12 @@ button{background:none;border:0;cursor:pointer}
     const estado = atingido ? 'atingido' : podeSomar ? 'incompleto' : 'nao';
     return { minimo, valor, atingido, podeSomar, estado, texto: REGRAS.statusBand[estado],
              faltam: atingido ? 0 : minimo - valor };
+  }
+
+  /** Mínimo de pontos de um cargo num mês: o próprio do mês, se houver, ou o geral. */
+  function minimoPontos(cargo, mes) {
+    const doMes = (REGRAS.gatilhoPontosMes || {})[mes] || {};
+    return doMes[cargo] === undefined ? REGRAS.gatilhoPontos[cargo] : doMes[cargo];
   }
 
   // ───────────────────────── confrontos ─────────────────────────
@@ -1018,7 +1027,7 @@ button{background:none;border:0;cursor:pointer}
       // gatilho de pontos
       const acumulado = porMes.reduce((s, x) => s + x.pontosMes, 0);
       const valorGatilho = p.cargo === 'SV' ? acumulado : mesAtual.pontosMes;
-      const minimo = REGRAS.gatilhoPontos[p.cargo];
+      const minimo = minimoPontos(p.cargo, e.mesRef);
       const gatilhoPontos = { minimo, valor: valorGatilho, atingido: valorGatilho >= minimo };
 
       const r = {
@@ -1128,7 +1137,7 @@ button{background:none;border:0;cursor:pointer}
     return falhas;
   }
 
-  return { REGRAS, RECUSA_TROCA, calcular, calcPilar, faixaPontos, gatilhoBand, apurarConfrontos, trocarApuracaoDoMes,
+  return { REGRAS, RECUSA_TROCA, calcular, calcPilar, faixaPontos, gatilhoBand, minimoPontos, apurarConfrontos, trocarApuracaoDoMes,
            trocasDoSV, conferir, truncar1, fmtPct, fmtVolume };
 });
 </script>
@@ -3299,7 +3308,7 @@ function consultaFechamento(dados, mes, cfg, confrontos, trocas) {
                  corte: d.meta.corte, simulado: !!d.meta.simulado, dados: d };
   // mês sem os 5 pilares na configuração: nada é calculado (nunca com parte dos pilares), nem na consulta
   if (d.meta.semCalculo) {
-    return Object.assign(base, { semPilares: d.meta.semCalculo, pilares: [], consultor: [], supervisao: [],
+    return Object.assign(base, { semPilares: d.meta.semCalculo, pilares: [], pilaresCanal: {}, consultor: [], supervisao: [],
                                  estrat: null, motivoEstrat: d.meta.semCalculo, mesesIncompletos: [], trocas: [] });
   }
   const { entrada } = montarEntrada(d, cfg, confrontos, trocas);
@@ -3330,7 +3339,12 @@ function consultaFechamento(dados, mes, cfg, confrontos, trocas) {
       // apuração trocada NESTE mês: a linha inteira é a do outro SV (a planilha e a tela precisam dizer isso)
       troca: Motor().trocasDoSV(res.trocas, p.id).find((t) => t.mes === mes) || null }, comum(p)));
   const estrat = estratDoFechado(d, cfg);
-  return Object.assign(base, { semPilares: null, pilares, res, consultor, supervisao, estrat, trocas: res.trocas || [],
+  // pilares de cada canal, na ordem da tela: as abas por canal da planilha só levam as colunas do canal delas
+  const pilaresCanal = {};
+  for (const canal of CANAIS_FECHAMENTO) {
+    pilaresCanal[canal] = (pilaresDoMes(cfg, mes, canal) || []).map((p) => ({ nome: p.nome, tipo: p.tipo }));
+  }
+  return Object.assign(base, { semPilares: null, pilares, pilaresCanal, res, consultor, supervisao, estrat, trocas: res.trocas || [],
     motivoEstrat: estrat ? null : `Estratégicos indisponível para este mês: o fechado/${f.anomes}.json não traz os totais por gerência`,
     mesesIncompletos: res.mesesIncompletos || [] });
 }
@@ -3361,8 +3375,24 @@ function estratDoFechado(d, cfg) {
  */
 const ROT_PILAR = (nome) => nome.replace('Volume ', '').replace('Missões Guiadas', 'Missões');
 const SIM_NAO = (v) => (v ? 'sim' : 'não');
+const CANAIS_FECHAMENTO = ['Mista', 'Segmentada'];
 
-function colunasConsultor(c) {
+/*
+ * Formatação condicional da planilha (31/12/2026). A cor sai da coluna do gatilho que o MOTOR já
+ * decidiu ("sim"/"não"), nunca de uma segunda comparação com 95%, 20 ou 45 escrita aqui: se o mínimo mudar, a cor
+ * acompanha. `coluna` é o rótulo da coluna lida, `texto` o valor dela e `dxf` o estilo aplicado.
+ */
+const corDoGatilho = (coluna) => [{ coluna, texto: 'sim', dxf: 'bateu' }, { coluna, texto: 'não', dxf: 'naoBateu' }];
+/** Status: só a letra muda de cor (verde, dourado ou vermelho). "Incompleto" fica na cor da coluna: falta dado, não é um "não". */
+const corDoStatus = () => {
+  const st = MotorRegras().status;
+  return [{ coluna: 'Status', texto: st.dentro, dxf: 'letraBateu' }, { coluna: 'Status', texto: st.fora, dxf: 'letraFora' },
+          { coluna: 'Status', texto: st.nenhum, dxf: 'letraNao' }];
+};
+/** Marca as colunas do bloco preto da planilha (cabeçalho de "Pontos dos pilares" a "Posição oficial"). */
+const blocoResultado = (cols) => cols.map((c) => Object.assign({ bloco: 'resultado' }, c));
+
+function colunasConsultor(c, pilares) {
   const cols = [
     { rotulo: 'Rota', tipo: 'texto', largura: 10 },
     { rotulo: 'Gerência', tipo: 'texto', largura: 11 },
@@ -3370,51 +3400,53 @@ function colunasConsultor(c) {
     { rotulo: 'Canal', tipo: 'texto', largura: 12 },
     { rotulo: 'Segmento', tipo: 'texto', largura: 11 },
   ];
-  for (const p of c.pilares) {
+  for (const p of pilares) {
     const r = ROT_PILAR(p.nome);
     cols.push({ rotulo: r + ' · Meta', tipo: 'volume', largura: 13, grupo: r });
     cols.push({ rotulo: r + ' · Real', tipo: 'volume', largura: 13, grupo: r });
-    cols.push({ rotulo: r + ' · %', tipo: 'pct', largura: 10, grupo: r });
-    cols.push({ rotulo: r + ' · Pts', tipo: 'inteiro', largura: 7, grupo: r });
+    cols.push({ rotulo: r + ' · %', tipo: 'pct', largura: 13, grupo: r });
+    cols.push({ rotulo: r + ' · Pts', tipo: 'inteiro', largura: 13, grupo: r });
   }
-  return cols.concat([
+  return cols.concat(blocoResultado([
     { rotulo: 'Pontos dos pilares', tipo: 'inteiro', largura: 11 },
     { rotulo: 'Bônus de confronto', tipo: 'inteiro', largura: 11 },
-    { rotulo: 'Pontos do mês', tipo: 'inteiro', largura: 11 },
-    { rotulo: '% Refrigerantes', tipo: 'pct', largura: 13 },
+    { rotulo: 'Pontos do mês', tipo: 'inteiro', largura: 11, cond: corDoGatilho('Gatilho de pontos') },
+    { rotulo: '% Refrigerantes', tipo: 'pct', largura: 15, cond: corDoGatilho('Gatilho de volume') },
     { rotulo: 'Gatilho de volume', tipo: 'simnao', largura: 12 },
     { rotulo: 'Gatilho de pontos', tipo: 'simnao', largura: 12 },
-    { rotulo: 'Status', tipo: 'status', largura: 26 },
+    { rotulo: 'Status', tipo: 'status', largura: 26, cond: corDoStatus() },
     { rotulo: 'Posição', tipo: 'inteiro', largura: 9 },
     { rotulo: 'Posição oficial', tipo: 'simnao', largura: 12 },
-  ]);
+  ]));
 }
 
-function colunasSupervisao(c) {
+function colunasSupervisao(c, pilares) {
   const cols = [
     { rotulo: 'Supervisão', tipo: 'texto', largura: 13 },
     { rotulo: 'Canal', tipo: 'texto', largura: 12 },
     { rotulo: 'Gerência', tipo: 'texto', largura: 11 },
     { rotulo: 'Rotas na mesa', tipo: 'inteiro', largura: 10 },
   ];
-  for (const p of c.pilares) {
+  for (const p of pilares) {
     const r = ROT_PILAR(p.nome);
     cols.push({ rotulo: r + ' · Meta', tipo: 'volume', largura: 13, grupo: r });
     cols.push({ rotulo: r + ' · Real', tipo: 'volume', largura: 13, grupo: r });
-    cols.push({ rotulo: r + ' · %', tipo: 'pct', largura: 10, grupo: r });
-    cols.push({ rotulo: r + ' · Pts', tipo: 'inteiro', largura: 7, grupo: r });
+    cols.push({ rotulo: r + ' · %', tipo: 'pct', largura: 13, grupo: r });
+    cols.push({ rotulo: r + ' · Pts', tipo: 'inteiro', largura: 13, grupo: r });
   }
-  return cols.concat([
+  return cols.concat(blocoResultado([
     { rotulo: 'Pontos dos pilares', tipo: 'inteiro', largura: 11 },
     { rotulo: 'Pontos do mês', tipo: 'inteiro', largura: 11 },
     { rotulo: 'Bônus de confronto', tipo: 'inteiro', largura: 11 },
-    { rotulo: 'Pontos acumulados do trimestre', tipo: 'inteiro', largura: 15 },
-    { rotulo: '% Refrigerantes acumulado', tipo: 'pct', largura: 15 },
+    // o gatilho de pontos do SV é o ACUMULADO do trimestre: a cor fica aqui, e não em "Pontos do mês"
+    { rotulo: 'Pontos acumulados do trimestre', tipo: 'inteiro', largura: 15, cond: corDoGatilho('Gatilho de pontos') },
+    { rotulo: '% Refrigerantes acumulado', tipo: 'pct', largura: 15, cond: corDoGatilho('Gatilho de volume') },
     { rotulo: 'Gatilho de volume', tipo: 'simnao', largura: 12 },
     { rotulo: 'Gatilho de pontos', tipo: 'simnao', largura: 12 },
-    { rotulo: 'Status', tipo: 'status', largura: 26 },
+    { rotulo: 'Status', tipo: 'status', largura: 26, cond: corDoStatus() },
     { rotulo: 'Posição', tipo: 'inteiro', largura: 9 },
     { rotulo: 'Posição oficial', tipo: 'simnao', largura: 12 },
+  ])).concat([
     // ajuste manual: a linha é a apuração do OUTRO SV naquele mês (nunca só no texto da aba Contexto)
     { rotulo: 'Apuração trocada', tipo: 'texto', largura: 22 },
   ]);
@@ -3429,15 +3461,21 @@ function colunasEstrat(c) {
     cols.push({ rotulo: r + ' · Meta', tipo: t, largura: 14, grupo: r });
     cols.push({ rotulo: r + ' · Real', tipo: t, largura: 14, grupo: r });
     cols.push({ rotulo: r + ' · Dif', tipo: t, largura: 13, grupo: r });
-    cols.push({ rotulo: r + ' · %', tipo: 'pct', largura: 10, grupo: r });
+    cols.push({ rotulo: r + ' · %', tipo: 'pct', largura: 13, grupo: r });
   }
-  return cols.concat([{ rotulo: '% Refrigerantes', tipo: 'pct', largura: 13 }]);
+  return cols.concat([{ rotulo: '% Refrigerantes', tipo: 'pct', largura: 15 }]);
 }
 
-const pilarCelulas = (l) => l.pilares.reduce((a, p) => a.concat([p.meta, p.real, p.pct, p.pontos]), []);
+const pilarCelulas = (l, pilares) => pilares.reduce((a, pl) => {
+  const p = l.pilares.find((x) => x.nome === pl.nome);
+  return a.concat([p.meta, p.real, p.pct, p.pontos]);
+}, []);
 
-/** Uma visão da consulta -> {colunas, linhas}. `linhas[i]` tem as células e a chave de filtro (canal e código). */
-function tabelaFechamento(c, visao) {
+/**
+ * Uma visão da consulta -> {colunas, linhas}. `linhas[i]` tem as células e a chave de filtro (canal e código).
+ * Com `canal` (as abas da planilha), só as linhas dele e só as colunas dos pilares dele, na ordem do canal.
+ */
+function tabelaFechamento(c, visao, canal) {
   if (!c.disponivel) return { colunas: [], linhas: [] };
   if (visao === 'estrategicos') {
     const colunas = colunasEstrat(c);
@@ -3454,18 +3492,20 @@ function tabelaFechamento(c, visao) {
     return { colunas, linhas: c.estrat.linhas.map((g) => linha(g.nome, g.gc, g.v, false))
       .concat([linha('TOTAL da empresa', 'TOTAL', c.estrat.total.v, true)]) };
   }
+  const pilares = canal ? (c.pilaresCanal[canal] || []) : c.pilares;
+  const doCanal = (l) => !canal || l.canal === canal;
   if (visao === 'supervisao') {
-    return { colunas: colunasSupervisao(c), linhas: c.supervisao.map((l) => ({
+    return { colunas: colunasSupervisao(c, pilares), linhas: c.supervisao.filter(doCanal).map((l) => ({
       canal: l.canal, codigo: l.codigo, total: false,
-      celulas: [l.codigo, l.canal, l.gerencia, l.rotas].concat(pilarCelulas(l)).concat([
+      celulas: [l.codigo, l.canal, l.gerencia, l.rotas].concat(pilarCelulas(l, pilares)).concat([
         l.pontosPilares, l.pontosMes, l.bonus, l.acumulado, l.refriPct,
         SIM_NAO(l.volumeOk), SIM_NAO(l.pontosOk), l.status, l.posicao, SIM_NAO(l.posicaoOficial),
         celulaDaTroca(l.troca)]),
     })) };
   }
-  return { colunas: colunasConsultor(c), linhas: c.consultor.map((l) => ({
+  return { colunas: colunasConsultor(c, pilares), linhas: c.consultor.filter(doCanal).map((l) => ({
     canal: l.canal, codigo: l.codigo, total: false,
-    celulas: [l.codigo, l.gerencia, l.supervisao || '—', l.canal, l.segmento || '—'].concat(pilarCelulas(l)).concat([
+    celulas: [l.codigo, l.gerencia, l.supervisao || '—', l.canal, l.segmento || '—'].concat(pilarCelulas(l, pilares)).concat([
       l.pontosPilares, l.bonus, l.pontosMes, l.refriPct,
       SIM_NAO(l.volumeOk), SIM_NAO(l.pontosOk), l.status, l.posicao, SIM_NAO(l.posicaoOficial)]),
   })) };
@@ -3484,6 +3524,19 @@ const VISOES_FECHAMENTO = [
   { id: 'estrategicos', rotulo: 'Estratégicos', aba: 'Estratégicos', unidade: 'gerências' },
 ];
 
+/** Abas da planilha: Consultores e Supervisões saem uma por canal (31/12/2026); Estratégicos não tem canal. */
+const ABAS_FECHAMENTO = VISOES_FECHAMENTO.reduce((a, v) => a.concat(v.id === 'estrategicos'
+  ? [{ visao: v.id, canal: null, nome: v.aba }]
+  : CANAIS_FECHAMENTO.map((canal) => ({ visao: v.id, canal, nome: `${v.aba} ${canal}` }))), []);
+
+/** Mínimo do Consultor em texto, com os meses que têm mínimo próprio: "20 no mês (outubro: 17)". */
+function textoMinimoConsultor() {
+  const R = MotorRegras();
+  const proprios = Object.keys(R.gatilhoPontosMes || {}).filter((m) => R.gatilhoPontosMes[m].RT !== undefined)
+    .map((m) => `${NOMES_MES[m]}: ${R.gatilhoPontosMes[m].RT}`);
+  return `${R.gatilhoPontos.RT} no mês${proprios.length ? ` (${proprios.join(', ')})` : ''}`;
+}
+
 /** Aba Contexto: de onde vieram os números e a advertência da prévia, para a planilha nunca circular sem contexto. */
 function contextoFechamento(c, cfg) {
   cfg = cfg || CONFIG;
@@ -3501,12 +3554,14 @@ function contextoFechamento(c, cfg) {
     ['% exibido', 'truncado em 1 casa, nunca arredondado (99,96% não vira 100,0%)'],
     ['Faixas de pontos', R.faixas.filter((f) => f.pontos > 0).map((f) => `${f.min}% = ${f.pontos} pts`).join(' · ')],
     ['Gatilho de volume', `${R.gatilhoVolumePct}% da categoria Refrigerantes (Consultor: o mês; SV: acumulado do trimestre)`],
-    ['Gatilho de pontos', `Consultor ${R.gatilhoPontos.RT} no mês · SV ${R.gatilhoPontos.SV} acumulados no trimestre`],
+    ['Gatilho de pontos', `Consultor ${Motor().minimoPontos('RT', c.mes)} em ${NOMES_MES[c.mes]} · SV ${R.gatilhoPontos.SV} acumulados no trimestre`],
     ['Bônus de confronto', `+${R.bonusConfronto} só para o SV vencedor, depois do fechamento do mês; as rotas da mesa não recebem (por isso a coluna da visão Consultor é sempre 0)`],
     ['Posição', 'oficial só para quem bate os dois gatilhos; nas outras linhas é apenas a ordem da tela, por pontos'],
+    ['Cores', `verde = bateu o gatilho, vermelho = não bateu, sempre pela coluna do gatilho decidida pelo motor. Pontos: Consultor no `
+      + 'mês; SV no acumulado do trimestre (não há mínimo mensal para o SV). No Status só a letra muda de cor'],
     ['Estratégicos', 'volume por gerência, com todas as rotas que tiveram Real, mais o pilar Missões Guiadas '
       + '(somado das rotas, nunca dos totais da API): sem pontos, sem gatilhos e sem premiação'],
-    ['Linhas', VISOES_FECHAMENTO.map((v) => `${v.aba}: ${(tabelaFechamento(c, v.id).linhas || []).length}`).join(' · ')],
+    ['Linhas', ABAS_FECHAMENTO.map((a) => `${a.nome}: ${(tabelaFechamento(c, a.visao, a.canal).linhas || []).length}`).join(' · ')],
   ];
   if ((c.pilares || []).some((p) => p.tipo === 'missao') && R.missaoValidadaMeses.includes(c.mes)) {
     linhas.push(['Missões Guiadas', `em ${NOMES_MES[c.mes]} entra validada em 100% para todos os cargos que a têm `
@@ -3521,7 +3576,7 @@ function contextoFechamento(c, cfg) {
   const soSV = ((c.dados && c.dados.rotas) || []).filter((r) => r.soNaSupervisao).map((r) => r.rota);
   if (soSV.length) {
     linhas.push(['Rotas só na supervisão', `${soSV.join(', ')}: rota virtual, sem vendedor. O volume e a meta entram na `
-      + 'Supervisão e nos Estratégicos; a rota não tem linha na aba Consultores']);
+      + 'Supervisão e nos Estratégicos; a rota não tem linha nas abas Consultores']);
   }
   if (c.simulado) linhas.push(['ATENÇÃO', 'DADOS SIMULADOS: este fechamento não é real']);
   if (c.semPilares) linhas.push(['ATENÇÃO', `${c.semPilares}: nada foi calculado neste mês`]);
@@ -3542,17 +3597,17 @@ function contextoFechamento(c, cfg) {
     linhas.push(['ADVERTÊNCIA', 'Os números deste mês ainda podem mudar até o fechamento do flash de vendas: '
       + 'até lá notas fiscais são canceladas e retornadas. Este resultado é PROVISÓRIO.']);
   }
-  return { colunas: [{ rotulo: 'Item', tipo: 'texto', largura: 34 }, { rotulo: 'Conteúdo', tipo: 'texto', largura: 110 }],
+  return { quebra: true, colunas: [{ rotulo: 'Item', tipo: 'texto', largura: 34 }, { rotulo: 'Conteúdo', tipo: 'texto', largura: 110 }],
            linhas: linhas.map((l) => ({ canal: null, codigo: l[0], total: false, celulas: l })) };
 }
 
 /** Nome do arquivo: fechamento-<anomes>-<previa|oficial>.xlsx */
 const nomeArquivoFechamento = (c) => `fechamento-${c.anomes}-${c.previa ? 'previa' : 'oficial'}.xlsx`;
 
-/** As quatro abas do arquivo (Contexto + as três visões), sempre com TODAS as linhas (os filtros da tela não valem). */
+/** As abas do arquivo (Contexto, Consultores e Supervisões por canal e Estratégicos), sempre com TODAS as linhas (os filtros da tela não valem). */
 function abasFechamento(c, cfg) {
   const abas = [Object.assign({ nome: 'Contexto' }, contextoFechamento(c, cfg))];
-  for (const v of VISOES_FECHAMENTO) abas.push(Object.assign({ nome: v.aba }, tabelaFechamento(c, v.id)));
+  for (const a of ABAS_FECHAMENTO) abas.push(Object.assign({ nome: a.nome }, tabelaFechamento(c, a.visao, a.canal)));
   return abas;
 }
 
@@ -3565,13 +3620,13 @@ function abasFechamento(c, cfg) {
  *   - % é número já TRUNCADO em 1 casa (como em todo o painel) com formato de 1 casa, para o formato nunca
  *     arredondar o que a regra manda truncar (99,9% não pode virar 100,0%);
  *   - cabeçalho na 1ª linha, em negrito, congelado (`pane`) e com filtro (`autoFilter`);
- *   - largura de coluna declarada; uma aba por visão.
+ *   - largura de coluna declarada; Consultores e Supervisões com uma aba por canal;
+ *   - as cores do painel (31/12/2026), com formatação condicional nos gatilhos e no status.
  * Data do ZIP fixa (01/01/2026): o arquivo de um mesmo fechamento sai sempre igual, byte a byte (testável). A data
  * de verdade do corte está na aba Contexto.
  */
 const XLSX_DATA = (46 << 9) | (1 << 5) | 1; // 01/01/2026 no formato DOS
 const XLSX_HORA = 0;
-const XLSX_EST = { texto: 0, cabecalho: 1, volume: 2, pct: 3, inteiro: 4 };
 
 const bytesUtf8 = (s) => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : Buffer.from(String(s), 'utf8'));
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -3629,51 +3684,122 @@ function colunaXlsx(n) {
 /** Nome de aba aceito pelo Excel: no máximo 31 caracteres, sem [ ] : * ? / \ */
 const nomeAba = (s) => String(s).replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || 'Planilha';
 
-const XLSX_ESTILOS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+/*
+ * Cores da planilha: as do painel. Cada pilar tem o cabeçalho na cor do grupo dele nas abas Rota e Supervisão (GCOL e
+ * .g0 a .g5 do template; pilar fora da lista cai no roxo do g5) e as células num tom claro da mesma cor. O bloco de
+ * "Pontos dos pilares" a "Posição oficial" tem só o cabeçalho preto; as células ficam brancas. Números centralizados.
+ */
+const XLSX_PILAR = {
+  'Sabores': { cab: '0F7A37', corpo: 'E6F4EA' },
+  'Retornáveis': { cab: 'C4001F', corpo: 'FBE5E9' },
+  'Refri Single': { cab: 'C4001F', corpo: 'FBE5E9' },
+  'Missões': { cab: '4B5265', corpo: 'ECEEF3' },
+  'Sucos': { cab: 'FFC84A', corCab: '3A2800', corpo: 'FFF6DC' },
+  'Powerade': { cab: '1A5FD0', corpo: 'E3EDFC' },
+};
+const XLSX_PILAR_EXTRA = { cab: '6A3FC8', corpo: 'EEE7FA' };
+const XLSX_FMT = { volume: 164, pct: 165, inteiro: 1 };
+/** Estilos da formatação condicional: `fundo` pinta a célula; sem ele, só a letra muda. */
+const XLSX_DXF = {
+  bateu: { fundo: '0F7A37', cor: 'FFFFFF' }, naoBateu: { fundo: 'C4001F', cor: 'FFFFFF' },
+  letraBateu: { cor: '0F7A37' }, letraFora: { cor: '9A6700' }, letraNao: { cor: 'C4001F' },
+};
+const XLSX_DXF_IDS = Object.keys(XLSX_DXF);
+
+/** Aparência de uma coluna: {cab, corpo}, cada um com fundo, cor da letra, borda e alinhamento. */
+function aparenciaXlsx(col, aba) {
+  const cab = { fundo: 'E4002B', cor: 'FFFFFF', borda: 'FFFFFF', negrito: true, alinhar: 'center', quebra: true };
+  const corpo = { fundo: null, cor: '1A1A1A', borda: 'D9DCE3', alinhar: col.tipo in XLSX_FMT ? 'center' : 'left', quebra: !!aba.quebra };
+  if (col.grupo) {
+    const p = XLSX_PILAR[col.grupo] || XLSX_PILAR_EXTRA;
+    cab.fundo = p.cab; cab.cor = p.corCab || 'FFFFFF'; corpo.fundo = p.corpo;
+  } else if (col.bloco === 'resultado') {
+    cab.fundo = '000000'; cab.borda = '4A4D55'; corpo.alinhar = 'center';
+  }
+  return { cab, corpo };
+}
+
+/** Registro de estilos do arquivo: cada combinação de formato vira um índice de `cellXfs`, sem repetir. */
+function estilosXlsx() {
+  const fontes = ['<font><sz val="11"/><name val="Calibri"/></font>'], bordas = ['<border/>'];
+  const fundos = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+  const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  const indice = (lista, xml) => { const i = lista.indexOf(xml); return i >= 0 ? i : lista.push(xml) - 1; };
+  const solido = (cor) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${cor}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const id = (e) => {
+    const f = indice(fontes, `<font>${e.negrito ? '<b/>' : ''}<sz val="11"/><color rgb="FF${e.cor}"/><name val="Calibri"/></font>`);
+    const p = e.fundo ? indice(fundos, solido(e.fundo)) : 0;
+    const lado = (n) => `<${n} style="thin"><color rgb="FF${e.borda}"/></${n}>`;
+    const b = indice(bordas, `<border>${['left', 'right', 'top', 'bottom'].map(lado).join('')}<diagonal/></border>`);
+    return indice(xfs, `<xf numFmtId="${XLSX_FMT[e.tipo] || 0}" fontId="${f}" fillId="${p}" borderId="${b}" xfId="0" applyNumberFormat="1" `
+      + `applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${e.alinhar}" vertical="center"${e.quebra ? ' wrapText="1"' : ''}/></xf>`);
+  };
+  const xml = () => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.0"/><numFmt numFmtId="165" formatCode="0.0&quot;%&quot;"/></numFmts>
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
-<borders count="1"><border/></borders>
+<fonts count="${fontes.length}">${fontes.join('')}</fonts>
+<fills count="${fundos.length}">${fundos.join('')}</fills>
+<borders count="${bordas.length}">${bordas.join('')}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>\
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>\
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>\
-<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>\
-<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+<dxfs count="${XLSX_DXF_IDS.length}">${XLSX_DXF_IDS.map((k) => `<dxf><font><b/><color rgb="FF${XLSX_DXF[k].cor}"/></font>`
+    + (XLSX_DXF[k].fundo ? `<fill><patternFill patternType="solid"><fgColor rgb="FF${XLSX_DXF[k].fundo}"/><bgColor rgb="FF${XLSX_DXF[k].fundo}"/></patternFill></fill>` : '')
+    + '</dxf>').join('')}</dxfs>
 </styleSheet>`;
+  return { id, xml };
+}
 
-/** Célula: número vira <v> (com o formato do tipo); o resto vira texto embutido (inlineStr). Vazio não vira célula. */
-function celulaXlsx(ref, valor, tipo) {
-  if (valor === null || valor === undefined || valor === '') return '';
-  const numerico = tipo === 'volume' || tipo === 'pct' || tipo === 'inteiro';
-  if (numerico && typeof valor === 'number' && Number.isFinite(valor)) {
+/** Célula: número vira <v> (com o formato do tipo); o resto vira texto embutido (inlineStr). Vazia leva só o estilo. */
+function celulaXlsx(ref, valor, tipo, estilo) {
+  if (valor === null || valor === undefined || valor === '') return `<c r="${ref}" s="${estilo}"/>`;
+  if (tipo in XLSX_FMT && typeof valor === 'number' && Number.isFinite(valor)) {
     // volume com 1 casa (o mesmo que o painel mostra): soma de floats não deixa 14476.900000000001 no arquivo.
     // O % já chega truncado em 1 casa de pctConsulta: aqui nada é arredondado.
     const v = tipo === 'volume' ? Math.round(valor * 10) / 10 : valor;
-    return `<c r="${ref}" s="${XLSX_EST[tipo]}"><v>${v}</v></c>`;
+    return `<c r="${ref}" s="${estilo}"><v>${v}</v></c>`;
   }
-  return `<c r="${ref}" s="${XLSX_EST.texto}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(valor)}</t></is></c>`;
+  return `<c r="${ref}" s="${estilo}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(valor)}</t></is></c>`;
 }
 
-/** Uma aba: {nome, colunas:[{rotulo,tipo,largura}], linhas:[{celulas:[...]}]} -> XML da planilha. */
-function abaXlsx(aba) {
+/** Formatação condicional das colunas com `cond`: a regra lê a coluna indicada, na mesma linha; célula vazia não pinta. */
+function condicionaisXlsx(cols, nl) {
+  if (nl < 2) return '';
+  let prioridade = 0;
+  return cols.map((c, i) => {
+    if (!c.cond) return '';
+    const L = colunaXlsx(i + 1);
+    const regras = c.cond.map((r) => {
+      const j = cols.findIndex((x) => x.rotulo === r.coluna);
+      if (j < 0) throw new Error('planilhaXlsx: formatação condicional sem a coluna ' + r.coluna);
+      const f = `AND($${L}2<>"",$${colunaXlsx(j + 1)}2="${String(r.texto).replace(/"/g, '""')}")`;
+      return `<cfRule type="expression" dxfId="${XLSX_DXF_IDS.indexOf(r.dxf)}" priority="${++prioridade}"><formula>${xmlEsc(f)}</formula></cfRule>`;
+    }).join('');
+    return `<conditionalFormatting sqref="${L}2:${L}${nl}">${regras}</conditionalFormatting>`;
+  }).join('');
+}
+
+/** Uma aba: {nome, colunas:[{rotulo,tipo,largura,grupo,bloco,cond}], linhas:[{celulas:[...]}]} -> XML da planilha. */
+function abaXlsx(aba, estilos) {
   const cols = aba.colunas || [], linhas = aba.linhas || [];
   const nc = Math.max(1, cols.length), nl = linhas.length + 1;
   const ref = `A1:${colunaXlsx(nc)}${nl}`;
   const largs = cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.largura || 14}" customWidth="1"/>`).join('');
-  let corpo = `<row r="1">${cols.map((c, i) => `<c r="${colunaXlsx(i + 1)}1" s="${XLSX_EST.cabecalho}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(c.rotulo)}</t></is></c>`).join('')}</row>`;
+  const est = cols.map((c) => {
+    const a = aparenciaXlsx(c, aba), corpo = Object.assign({ tipo: c.tipo }, a.corpo);
+    return { cab: estilos.id(a.cab), corpo: estilos.id(corpo), total: estilos.id(Object.assign({}, corpo, { negrito: true })) };
+  });
+  let corpo = `<row r="1" ht="48" customHeight="1">${cols.map((c, i) => celulaXlsx(colunaXlsx(i + 1) + '1', c.rotulo, 'texto', est[i].cab)).join('')}</row>`;
   linhas.forEach((l, i) => {
     const r = i + 2;
-    corpo += `<row r="${r}">` + (l.celulas || []).map((v, j) => celulaXlsx(colunaXlsx(j + 1) + r, v, (cols[j] || {}).tipo)).join('') + '</row>';
+    corpo += `<row r="${r}">` + cols.map((c, j) => celulaXlsx(colunaXlsx(j + 1) + r, (l.celulas || [])[j], c.tipo, l.total ? est[j].total : est[j].corpo)).join('') + '</row>';
   });
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="${ref}"/>`
-    + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+    + `<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>`
     + `<sheetFormatPr defaultRowHeight="15"/>`
     + (largs ? `<cols>${largs}</cols>` : '')
-    + `<sheetData>${corpo}</sheetData><autoFilter ref="A1:${colunaXlsx(nc)}1"/></worksheet>`;
+    + `<sheetData>${corpo}</sheetData><autoFilter ref="${ref}"/>${condicionaisXlsx(cols, nl)}</worksheet>`;
 }
 
 /**
@@ -3684,6 +3810,7 @@ function planilhaXlsx(abas) {
   const lista = (abas || []).map((a, i) => Object.assign({}, a, { nome: nomeAba(a.nome || 'Aba ' + (i + 1)) }));
   if (!lista.length) throw new Error('planilhaXlsx: nenhuma aba');
   const n = lista.length;
+  const estilos = estilosXlsx(), folhas = lista.map((a) => abaXlsx(a, estilos)); // as folhas registram os estilos
   const tipos = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
     + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
@@ -3707,8 +3834,8 @@ function planilhaXlsx(abas) {
     { nome: '_rels/.rels', bytes: bytesUtf8(rels) },
     { nome: 'xl/workbook.xml', bytes: bytesUtf8(livro) },
     { nome: 'xl/_rels/workbook.xml.rels', bytes: bytesUtf8(relLivro) },
-    { nome: 'xl/styles.xml', bytes: bytesUtf8(XLSX_ESTILOS) },
-  ].concat(lista.map((a, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, bytes: bytesUtf8(abaXlsx(a)) })));
+    { nome: 'xl/styles.xml', bytes: bytesUtf8(estilos.xml()) },
+  ].concat(lista.map((a, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, bytes: bytesUtf8(folhas[i]) })));
   return zipStored(arquivos);
 }
 
@@ -3731,8 +3858,8 @@ if (typeof module === 'object' && module.exports) {
                      listaDeMeses, etiquetaProvisorio, textoProvisorioCurto, textoProvisorioJunto,
                      mesesProvisorios, rotuloProvisorio, textoRodapeProvisorio, linhasDoPilarIncompleto,
                      pilaresDaConsulta, dadosDoFechado, ordemPainel, posicoesDeTela, consultaFechamento, estratDoFechado,
-                     tabelaFechamento, filtrarFechamento, contextoFechamento, abasFechamento, nomeArquivoFechamento,
-                     VISOES_FECHAMENTO, planilhaXlsx, zipStored, crc32, colunaXlsx, nomeAba,
+                     tabelaFechamento, filtrarFechamento, textoMinimoConsultor, contextoFechamento, abasFechamento, nomeArquivoFechamento,
+                     VISOES_FECHAMENTO, ABAS_FECHAMENTO, planilhaXlsx, zipStored, crc32, colunaXlsx, nomeAba,
                      SEGMENTOS, OPCOES_SEGMENTACAO, SEM_SV, valorSeg, deValorSeg, rotuloSeg, validarCanalRota, linhasSegmentacao,
                      svsDaSegmentacao, buscarSVs, rotasDoFiltro, canalDaMesa, aplicarNaMesa, restaurarPadrao, pendenciasSegmentacao,
                      canaisDaEdicao, segmentosDaMesa, confrontoInvalidadoPorAjuste,
@@ -3935,7 +4062,7 @@ const incompleto = (r)=> r.cargo==='SV' && r.acumuladoIncompleto && r.acumuladoI
 const provisorio = (r)=> r.cargo==='SV' && r.acumuladoProvisorio && r.acumuladoProvisorio.length>0;
 function statusDe(r){
   if(incompleto(r)) return { pill:`<span class="pill no">-</span>`, cls:'', micro:`Acumulado incompleto: falta ${r.acumuladoIncompleto.map(m=>MESES[m].toLowerCase()).join(', ')}` };
-  const vol = r.volume.atingido, lim = R.premiadas[r.cargo][r.canal], min = R.gatilhoPontos[r.cargo];
+  const vol = r.volume.atingido, lim = R.premiadas[r.cargo][r.canal], min = r.gatilhoPontos.minimo;
   if(!vol) return { pill:`<span class="pill no">-</span>`, cls:'', micro: r.volume.pct===null ? 'Refrigerantes sem dado para calcular' : `Refrigerantes em ${r.volume.pctTexto}: precisa de ${R.gatilhoVolumePct}%` };
   /* quem não bate o gatilho de pontos com um mês provisório não leva '-': o '-' diria que a pessoa não fez. O selo é
      do motor (R.status.incompleto) e quem JÁ bate o gatilho mantém a posição oficial, porque o que falta só soma. */
@@ -4115,7 +4242,7 @@ function renderSup(){
 $('spbtns').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(!b||b.disabled) return; SPAG.n=+b.dataset.p; renderSup(); });
 $('srows').addEventListener('click',e=>{ const b=e.target.closest('button[data-sv]'); if(!b) return; st.sv=b.dataset.sv; st.gc='Todas'; st.pag=1; st.sel=null; popularFiltros(); setTab('detalhe'); });
 function renderRanking(){
-  const pil = ordemTela(pilaresDo(st.canal)), lim = R.premiadas.RT[st.canal], min = R.gatilhoPontos.RT;
+  const pil = ordemTela(pilaresDo(st.canal)), lim = R.premiadas.RT[st.canal], min = M.minimoPontos('RT', MES);
   cabecalho(pil, lim, min, 'Rota', 'thead', RTS.filter(p=>p.canal===st.canal));
   PAGE = capac('rows');
   const f = filtrada();
@@ -4574,7 +4701,7 @@ const SEC = [
  { id:'gatilhos', t:'Gatilhos e status', html:()=>`<h2>Gatilhos e status</h2><div class="sub">Dois gatilhos precisam ser batidos para a rota entrar no ranking e na premiação.</div>
   ${T(['Gatilho','Consultor (Rota)','Supervisor'],[
     [`Volume: Refrigerantes em ${pctTxt(R.gatilhoVolumePct)}% ou mais`,'% do mês vigente','% acumulado do trimestre'],
-    ['Pontos',`${R.gatilhoPontos.RT} no mês (zera todo mês)`,`${R.gatilhoPontos.SV} no trimestre (acumulado)`]])}
+    ['Pontos',`${textoMinimoConsultor()}, zera todo mês`,`${R.gatilhoPontos.SV} no trimestre (acumulado)`]])}
   <p>Os pontos aparecem sempre, pilar a pilar e no total. Sem o gatilho de volume eles não valem: o status fica <b>-</b> e a rota fica fora do ranking e da premiação.</p>
   <h3>Como o status é definido</h3>
   ${T(['Situação','Status'],[
@@ -4605,7 +4732,7 @@ const SEC = [
     return `<h2>Pilares de ${MESES[MES].toLowerCase()}</h2><div class="sub">Iguais para Supervisor e Consultor. A coluna da base mostra de onde cada número vem.</div>
   ${T(['Pilar','Mista','Segmentada','Coluna na base SAP'], nomes.map(n=>[esc(n.replace('Volume ','')), pos('Mista',n), pos('Segmentada',n), fonte(n)]))}
   <p>Só os pilares de volume valem em confronto (todos, menos Missões Guiadas).</p>`; } },
- { id:'premiacao', t:'Premiação', html:()=>`<h2>Premiação dos Consultores</h2><div class="sub">Mensal (out, nov e dez). Exige ${R.gatilhoPontos.RT} pontos no mês e o gatilho de volume.</div>
+ { id:'premiacao', t:'Premiação', html:()=>`<h2>Premiação dos Consultores</h2><div class="sub">Mensal (out, nov e dez). Mínimo de pontos: ${textoMinimoConsultor()}. Exige também o gatilho de volume.</div>
   ${T(['Canal','Premiados','Prêmio'],[['Mista',`1º ao ${R.premiadas.RT.Mista}º do ranking`,'R$ 1.000 em produtos (cada)'],['Segmentada',`1º ao ${R.premiadas.RT.Segmentada}º do ranking`,'R$ 1.000 em produtos (cada)']])}
   <p>Supervisores: ranking do trimestre, mínimo de ${R.gatilhoPontos.SV} pontos, ${R.premiadas.SV.Mista} posições na Mista e ${R.premiadas.SV.Segmentada} na Segmentada. A aba Supervisão usa como meta e realizado do Supervisor a soma das rotas da mesa que têm canal, dos dois canais, medidas nos pilares do canal do SV. <span class="pend">⚠️ canal do SV: falta a confirmação do Back Office/IM (documento de regras v3.6, pendência 7)</span> As rotas sem canal ainda ficam fora dessa soma: a decisão de 30/10/2026 de incluí-las tem implementação pendente (pendência 9).</p>` },
  { id:'dados', t:'Dados e alertas', html:()=>{
@@ -5516,7 +5643,7 @@ function ligarAdmin(){
           { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
         a.download = nome; document.body.appendChild(a); a.click(); a.remove();
       } catch (e) { return msg('Não foi possível gerar a planilha: ' + e.message); }
-      msg(`${nome} baixado: abas Contexto, Consultores, Supervisões e Estratégicos, com todas as linhas (os filtros desta tela não recortam o arquivo).`
+      msg(`${nome} baixado: abas Contexto, ${ABAS_FECHAMENTO.map(a=>a.nome).join(', ')}, com todas as linhas (os filtros desta tela não recortam o arquivo).`
         + (c.previa ? ' O mês está em PRÉVIA: a aba Contexto registra que os números ainda podem mudar.' : ''));
     });
     renderFechamento();

@@ -139,7 +139,7 @@ Desde 23/11/2026 ela traz também o **quadro de pontuação da Band** (faixas no
 ## 3. Comandos (todos verificados nesta máquina)
 
 ```bash
-# testes do painel — 263 testes (64 do motor, 199 do adaptador); precisa de Node 18+
+# testes do painel — 266 testes (64 do motor, 202 do adaptador); precisa de Node 18+
 node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js
 
 # testes do painel Campari Club — 295 testes (88 do motor, 207 do adaptador)
@@ -210,7 +210,7 @@ Detalhes que o `--help` não deixa óbvios:
 
 ## 5. Regras que não mudam
 
-A fonte de verdade é `painel-q4/docs/Desafio-Q4_Contexto-Regras.md` (v5.3, 24/12/2026). Itens marcados ⚠️ lá são
+A fonte de verdade é `painel-q4/docs/Desafio-Q4_Contexto-Regras.md` (v5.4, 31/12/2026). Itens marcados ⚠️ lá são
 interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em resumo:
 
 - **Motor único:** pontos, gatilhos, confrontos, status e ranking são calculados só em `painel-q4/src/motor.js`.
@@ -274,7 +274,8 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
   **O histórico fica registrado porque é ele que explica o status de meses já apurados** (documento de regras v5.0,
   seção 3): o mínimo era **20**, passou a **17** em 29/10/2026 (gerência de planejamento e IM; padrão do motor desde
   05/11/2026) e voltou a **20** em 24/11/2026, quando o `ajustes.json` publicado recebeu `gatilhoPontos.RT: 20`
-  (commit "Ajuste de pontuação Min 20"). **Outubro foi apurado com 17.** Entre 24/11 e 08/12/2026 o 20 valia no
+  (commit "Ajuste de pontuação Min 20"). **Outubro vale com 17** (confirmado em 31/12/2026; regras v5.4): é o mínimo próprio do mês, em
+  `REGRAS.gatilhoPontosMes`, por cima do geral e do `ajustes.json`. Leia sempre por `motor.minimoPontos(cargo, mes)`. Entre 24/11 e 08/12/2026 o 20 valia no
   painel só pelo arquivo publicado, com o motor ainda em 17 — arquivo ausente ou ilegível fazia o painel cair para 17
   em silêncio. Desde a etapa 41 os dois trazem 20, e por isso **nenhum número do painel mudou** nela: em
   novembro/26, **9 rotas** (todas Mista) ficam entre 17 e 19 pontos com % Refri ≥ 95% — aptas pelo 17, fora pelo 20 —
@@ -868,16 +869,20 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
   **motor** — nenhuma conta nova — e `tabelaFechamento` monta as três visões (Consultor, Supervisão e Estratégicos) numa
   definição só, usada pela tela e pela planilha. Estratégicos sai dos `totais` do snapshot; sem eles, a visão diz
   "indisponível" e **não** soma rotas. Mês sem os 5 pilares não apura nada. A exportação é um `.xlsx` gerado no próprio
-  navegador (`planilhaXlsx`: ZIP "stored" + XML, sem biblioteca externa), com as abas Contexto, Consultores, Supervisões
-  e Estratégicos e **todas** as linhas — os filtros da tela não recortam o arquivo. Na planilha, volume é número com 1
+  navegador (`planilhaXlsx`: ZIP "stored" + XML, sem biblioteca externa), com as abas Contexto, Consultores e
+  Supervisões (uma por canal, `ABAS_FECHAMENTO`) e Estratégicos e **todas** as linhas — os filtros da tela não recortam o arquivo. Na planilha, volume é número com 1
   casa e o % é o **truncado** do motor com formato de 1 casa (o formato nunca pode arredondar o que a regra trunca).
+  **Cores (31/12/2026):** pilares nas cores do painel, cabeçalho de "Pontos dos pilares" a "Posição oficial" em preto
+  (células brancas), números centralizados e formatação condicional que lê a coluna "Gatilho de ..." do motor (`corDoGatilho`), sem repetir mínimo nenhum; no SV a
+  cor dos pontos é no **acumulado**. Nomes das abas, cabeçalho na linha 1 e rótulos das colunas são lidos pela skill
+  `fechamento-incentivo`: não mude sem ajustar a skill.
 
 ## 8. Checklist antes do PR
 
 1. `git fetch origin` e branch atualizada com a `main`.
 2. `python painel-q4/scripts/build.py` e `python painel-campari/scripts/build.py` rodados, e `git diff --stat` mostra só a
    mudança esperada.
-3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 263 passando; e
+3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 266 passando; e
    `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 295 passando.
 4. `cd backend && python -m unittest discover -s tests -t .` — 319 passando.
 5. Painel aberto (`servir.py`) sem erro novo no console.

@@ -131,7 +131,7 @@ dono** entre as duas supervisões:
 - **Onde aparece na tela:** etiqueta "troca &lt;mês&gt;" nas duas linhas de supervisão (abas Supervisão e Ranking), aviso no
   detalhe da mesa de que o total não é a soma das rotas listadas, a nota no cartão do confronto e, em
   **Regras > Dados e alertas**, uma linha por troca com motivo, quem solicitou, quem autorizou e quando. Na exportação
-  do fechamento: coluna **"Apuração trocada"** na aba Supervisões e a linha da troca na aba Contexto.
+  do fechamento: coluna **"Apuração trocada"** nas abas Supervisões e a linha da troca na aba Contexto.
 - **Nada fixo:** a troca é declarada em configuração, nunca no código ou na tela; vale para qualquer par de SVs e
   qualquer mês do trimestre. Um teste varre o template atrás de supervisão, gerência ou pessoa do caso real.
 
@@ -208,12 +208,18 @@ fechado** de cada mês, além da **consulta do fechamento do mês**, que é só 
   diz "Estratégicos indisponível" e **não** soma rotas por conta própria). Missões Guiadas segue aqui as mesmas
   regras da aba: só vale com o `missoes.json` do **próprio mês** (em outubro ela é **validada em 100%**, e por isso
   meta e real ficam vazios) e vai para a planilha como **inteiro**, não como volume. Filtros de canal e busca por código valem **só na tela**: o botão **Exportar .xlsx** baixa
-  `fechamento-<anomes>-<previa|oficial>.xlsx` com quatro abas — Contexto, Consultores, Supervisões e Estratégicos —
+  `fechamento-<anomes>-<previa|oficial>.xlsx` com seis abas — Contexto, Consultores Mista, Consultores Segmentada,
+  Supervisões Mista, Supervisões Segmentada e Estratégicos (31/12/2026; cada aba por canal só tem os pilares dele) —
   sempre com **todas** as linhas. A aba Contexto registra mês, estado, data do selo, `gerado_em`, `atualizado_em`, a
   origem dos dados, as regras em uso e, na prévia, a advertência de que os números ainda mudam, para a planilha nunca
   circular sem contexto. Nada é consultado ao vivo e nada é recalculado fora do motor: pontos, %, gatilhos, status e
   ranking saem de `motor.js`, com os dados e os pilares daquele mês (mês sem os 5 pilares não apura nada). A planilha
   é gerada no próprio navegador, sem biblioteca externa (um .xlsx é um ZIP de XMLs: `planilhaXlsx` no adaptador).
+  **Cores da planilha (31/12/2026):** cada pilar na cor dele no painel, o cabeçalho de "Pontos dos
+  pilares" a "Posição oficial" em preto (células brancas), números centralizados e formatação condicional: verde (bateu) ou vermelho (não bateu) nos
+  pontos e no % de Refrigerantes, e só a letra colorida no Status. A cor lê a coluna "Gatilho de ..." decidida pelo
+  motor, então nenhum mínimo é repetido na planilha. No SV ela fica em "Pontos acumulados do trimestre", porque o
+  gatilho dele é o acumulado, não o mês.
 - **Flash de vendas (fechamento oficial)**, decisão de 04/11/2026: uma linha por mês fechado, com o estado na API
   (prévia ou oficial, com a data do selo) e a caixa "Flash de vendas de <mês> fechado". Marcar pede confirmação
   ("isto congela o resultado de <mês>") e grava `flashFechado` nos ajustes; **salvar neste navegador** vale só para

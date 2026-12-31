@@ -791,7 +791,7 @@ const incompleto = (r)=> r.cargo==='SV' && r.acumuladoIncompleto && r.acumuladoI
 const provisorio = (r)=> r.cargo==='SV' && r.acumuladoProvisorio && r.acumuladoProvisorio.length>0;
 function statusDe(r){
   if(incompleto(r)) return { pill:`<span class="pill no">-</span>`, cls:'', micro:`Acumulado incompleto: falta ${r.acumuladoIncompleto.map(m=>MESES[m].toLowerCase()).join(', ')}` };
-  const vol = r.volume.atingido, lim = R.premiadas[r.cargo][r.canal], min = R.gatilhoPontos[r.cargo];
+  const vol = r.volume.atingido, lim = R.premiadas[r.cargo][r.canal], min = r.gatilhoPontos.minimo;
   if(!vol) return { pill:`<span class="pill no">-</span>`, cls:'', micro: r.volume.pct===null ? 'Refrigerantes sem dado para calcular' : `Refrigerantes em ${r.volume.pctTexto}: precisa de ${R.gatilhoVolumePct}%` };
   /* quem não bate o gatilho de pontos com um mês provisório não leva '-': o '-' diria que a pessoa não fez. O selo é
      do motor (R.status.incompleto) e quem JÁ bate o gatilho mantém a posição oficial, porque o que falta só soma. */
@@ -971,7 +971,7 @@ function renderSup(){
 $('spbtns').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(!b||b.disabled) return; SPAG.n=+b.dataset.p; renderSup(); });
 $('srows').addEventListener('click',e=>{ const b=e.target.closest('button[data-sv]'); if(!b) return; st.sv=b.dataset.sv; st.gc='Todas'; st.pag=1; st.sel=null; popularFiltros(); setTab('detalhe'); });
 function renderRanking(){
-  const pil = ordemTela(pilaresDo(st.canal)), lim = R.premiadas.RT[st.canal], min = R.gatilhoPontos.RT;
+  const pil = ordemTela(pilaresDo(st.canal)), lim = R.premiadas.RT[st.canal], min = M.minimoPontos('RT', MES);
   cabecalho(pil, lim, min, 'Rota', 'thead', RTS.filter(p=>p.canal===st.canal));
   PAGE = capac('rows');
   const f = filtrada();
@@ -1430,7 +1430,7 @@ const SEC = [
  { id:'gatilhos', t:'Gatilhos e status', html:()=>`<h2>Gatilhos e status</h2><div class="sub">Dois gatilhos precisam ser batidos para a rota entrar no ranking e na premiação.</div>
   ${T(['Gatilho','Consultor (Rota)','Supervisor'],[
     [`Volume: Refrigerantes em ${pctTxt(R.gatilhoVolumePct)}% ou mais`,'% do mês vigente','% acumulado do trimestre'],
-    ['Pontos',`${R.gatilhoPontos.RT} no mês (zera todo mês)`,`${R.gatilhoPontos.SV} no trimestre (acumulado)`]])}
+    ['Pontos',`${textoMinimoConsultor()}, zera todo mês`,`${R.gatilhoPontos.SV} no trimestre (acumulado)`]])}
   <p>Os pontos aparecem sempre, pilar a pilar e no total. Sem o gatilho de volume eles não valem: o status fica <b>-</b> e a rota fica fora do ranking e da premiação.</p>
   <h3>Como o status é definido</h3>
   ${T(['Situação','Status'],[
@@ -1461,7 +1461,7 @@ const SEC = [
     return `<h2>Pilares de ${MESES[MES].toLowerCase()}</h2><div class="sub">Iguais para Supervisor e Consultor. A coluna da base mostra de onde cada número vem.</div>
   ${T(['Pilar','Mista','Segmentada','Coluna na base SAP'], nomes.map(n=>[esc(n.replace('Volume ','')), pos('Mista',n), pos('Segmentada',n), fonte(n)]))}
   <p>Só os pilares de volume valem em confronto (todos, menos Missões Guiadas).</p>`; } },
- { id:'premiacao', t:'Premiação', html:()=>`<h2>Premiação dos Consultores</h2><div class="sub">Mensal (out, nov e dez). Exige ${R.gatilhoPontos.RT} pontos no mês e o gatilho de volume.</div>
+ { id:'premiacao', t:'Premiação', html:()=>`<h2>Premiação dos Consultores</h2><div class="sub">Mensal (out, nov e dez). Mínimo de pontos: ${textoMinimoConsultor()}. Exige também o gatilho de volume.</div>
   ${T(['Canal','Premiados','Prêmio'],[['Mista',`1º ao ${R.premiadas.RT.Mista}º do ranking`,'R$ 1.000 em produtos (cada)'],['Segmentada',`1º ao ${R.premiadas.RT.Segmentada}º do ranking`,'R$ 1.000 em produtos (cada)']])}
   <p>Supervisores: ranking do trimestre, mínimo de ${R.gatilhoPontos.SV} pontos, ${R.premiadas.SV.Mista} posições na Mista e ${R.premiadas.SV.Segmentada} na Segmentada. A aba Supervisão usa como meta e realizado do Supervisor a soma das rotas da mesa que têm canal, dos dois canais, medidas nos pilares do canal do SV. <span class="pend">⚠️ canal do SV: falta a confirmação do Back Office/IM (documento de regras v3.6, pendência 7)</span> As rotas sem canal ainda ficam fora dessa soma: a decisão de 30/10/2026 de incluí-las tem implementação pendente (pendência 9).</p>` },
  { id:'dados', t:'Dados e alertas', html:()=>{
@@ -2372,7 +2372,7 @@ function ligarAdmin(){
           { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
         a.download = nome; document.body.appendChild(a); a.click(); a.remove();
       } catch (e) { return msg('Não foi possível gerar a planilha: ' + e.message); }
-      msg(`${nome} baixado: abas Contexto, Consultores, Supervisões e Estratégicos, com todas as linhas (os filtros desta tela não recortam o arquivo).`
+      msg(`${nome} baixado: abas Contexto, ${ABAS_FECHAMENTO.map(a=>a.nome).join(', ')}, com todas as linhas (os filtros desta tela não recortam o arquivo).`
         + (c.previa ? ' O mês está em PRÉVIA: a aba Contexto registra que os números ainda podem mudar.' : ''));
     });
     renderFechamento();

@@ -628,9 +628,10 @@ test('regressão: outubro pela API (fixture) dá o mesmo resultado de antes da v
 // mudar). O helper fica, fixando o mínimo da fixture qualquer que seja o padrão do dia; é com ele que o teste do
 // impacto, logo abaixo, mede o 17 com que OUTUBRO foi apurado.
 const comMinimoRT = (valor, fn) => {
-  const guardado = M.REGRAS.gatilhoPontos.RT;
-  M.REGRAS.gatilhoPontos.RT = valor;
-  try { return fn(); } finally { M.REGRAS.gatilhoPontos.RT = guardado; }
+  // o mínimo próprio de outubro (17, desde 31/12/2026) sai junto: aqui vale um valor só, o pedido
+  const guardado = M.REGRAS.gatilhoPontos.RT, doMes = M.REGRAS.gatilhoPontosMes;
+  M.REGRAS.gatilhoPontos.RT = valor; M.REGRAS.gatilhoPontosMes = {};
+  try { return fn(); } finally { M.REGRAS.gatilhoPontos.RT = guardado; M.REGRAS.gatilhoPontosMes = doMes; }
 };
 
 test('regressão: outubro pela base embutida (data.json) dá o mesmo resultado de antes da virada', () => {
@@ -640,15 +641,14 @@ test('regressão: outubro pela base embutida (data.json) dá o mesmo resultado d
   assert.deepEqual(res, esperado);
 });
 
-test('mínimo 20 no padrão (24/11/2026): outubro sai igual à fixture, e é o 17 de então que muda elegibilidade, posição e status', () => {
+test('outubro usa o mínimo próprio de 17 (31/12/2026): só muda elegibilidade, posição e status de Consultor com 17 a 19 pontos', () => {
   const base = require('../data/data.json');
   const esperado = require('./fixtures/regressao-outubro-base.json').base; // gravada com o mínimo 20
-  const agora = resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada)); // padrão de hoje: 20, o da fixture
   // resumoRes: [id, cargo, canal, pilares, pontosMes, pontosAcumulados, pctTexto, volume.atingido, elegivel, posicao, status]
-  assert.deepEqual(agora, esperado, 'o padrão de hoje (20) reproduz a fixture inteira, sem forçar nada');
-  // o 17 que valeu de 29/10 a 24/11/2026 — e com que OUTUBRO foi apurado — muda só elegibilidade, posição e
+  // o 17 com que OUTUBRO foi apurado vem do padrão do motor (`gatilhoPontosMes`), sem forçar nada, e muda só elegibilidade, posição e
   // status, e só de Consultor com 17, 18 ou 19 pontos e o gatilho de volume. Pontos, % e canais não se mexem.
-  const com17 = comMinimoRT(17, () => resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada)));
+  const com17 = resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada));
+  assert.deepEqual(com17, comMinimoRT(17, () => resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada))));
   assert.equal(com17.length, esperado.length);
   assert.deepEqual(com17.map((l) => l.slice(0, 8)), esperado.map((l) => l.slice(0, 8)));
   const mudaram = com17.filter((l, i) => JSON.stringify(l.slice(8)) !== JSON.stringify(esperado[i].slice(8)));
@@ -1349,21 +1349,22 @@ test('ajustes: ajustes.json antigo (sem campos novos) lido pelo carregarAjustes 
 });
 
 // ── mínimo de pontos do Consultor: 20, padrão do motor desde 24/11/2026 (informado pela Karen em 08/12/2026) ──
-// rotas fictícias na Mista de outubro: Missões Guiadas validada (3) + 4 pilares de volume; Refrigerantes em 96% para todas
+// rotas fictícias na Mista de novembro (mês sem mínimo próprio): Missões Guiadas em 100% (3) + 4 pilares de volume; Refrigerantes em 96% para todas
 const PCT_MIN = { R16: [105, 105, 100, 80], R17: [105, 105, 90, 90], R19: [105, 105, 100, 100], R20: [105, 105, 105, 90] };
 const PIL_MIN = ['Volume Sabores', 'Volume Retornáveis', 'Volume Sucos', 'Volume Powerade'];
-const ENTRADA_MIN = { mesRef: 10, pilaresConfig: CONFIG.pilaresConfig, confrontos: [],
+const entradaMin = (mes) => ({ mesRef: mes, pilaresConfig: CONFIG.pilaresConfig.filter((c) => c.mes === mes), confrontos: [],
   pessoas: Object.keys(PCT_MIN).map((id) => ({ id, nome: id, cargo: 'RT', canal: 'Mista', unidade: 'Fx', id_supervisor: null })),
-  medidas: Object.entries(PCT_MIN).flatMap(([id, ps]) => ps.map((p, i) => ({ id, mes: 10, pilar: PIL_MIN[i], meta: 100, real: p, online: 0 }))
-    .concat([{ id, mes: 10, pilar: 'Refrigerantes', meta: 100, real: 96, online: 0 }])) };
+  medidas: Object.entries(PCT_MIN).flatMap(([id, ps]) => ps.map((p, i) => ({ id, mes, pilar: PIL_MIN[i], meta: 100, real: p, online: 0 }))
+    .concat([{ id, mes, pilar: 'Refrigerantes', meta: 100, real: 96, online: 0 }],
+      mes === 10 ? [] : [{ id, mes, pilar: 'Missões Guiadas', meta: 10, real: 10, online: 0 }])) });
 const PREMIADAS_MIN = { SV: { Mista: 12, Segmentada: 2 }, RT: { Mista: 2, Segmentada: 10 } }; // 2 premiadas, para ver os dois status
 /** Carrega o ajustes.json publicado (texto; null = 404), aplica nas REGRAS e devolve [pontos, status] de cada rota. */
-const statusMinimo = async (texto) => {
+const statusMinimo = async (texto, mes = 11) => {
   const guardado = JSON.parse(JSON.stringify(M.REGRAS));
   try {
     const aj = await comAjustes(texto, undefined, () => carregarAjustes(CONFIG));
     aplicarAjustes(aj.ativo, JSON.parse(JSON.stringify(CONFIG)), M.REGRAS);
-    return Object.fromEntries(M.calcular(ENTRADA_MIN).pessoas.map((p) => [p.id, [p.pontosMes, p.status]]));
+    return Object.fromEntries(M.calcular(entradaMin(mes)).pessoas.map((p) => [p.id, [p.pontosMes, p.status]]));
   } finally { Object.assign(M.REGRAS, guardado); }
 };
 
@@ -1378,6 +1379,20 @@ test('mínimo do Consultor: 20 vem do padrão do motor (19 = "-", 20 com status)
   // e o arquivo também move o mínimo para cima: com 21 nem a rota de 20 pontos bate
   assert.deepEqual(await statusMinimo(JSON.stringify({ regras: { gatilhoPontos: { SV: 60, RT: 21 }, premiadas: PREMIADAS_MIN } })), {
     R16: [16, '-'], R17: [17, '-'], R19: [19, '-'], R20: [20, '-'] });
+});
+
+test('mínimo do Consultor por mês: 17 em outubro, 20 em novembro e dezembro, com ou sem ajustes.json', async () => {
+  const com = { R16: [16, '-'], R17: [17, 'Bateu!'], R19: [19, 'Bateu!'], R20: [20, 'Bateu!'] };
+  const sem = { R16: [16, '-'], R17: [17, '-'], R19: [19, '-'], R20: [20, 'Bateu!'] };
+  // o ajustes.json publicado não tem mês e traz o 20: ele não pode derrubar o 17 de outubro
+  for (const txt of [null, JSON.stringify({ regras: { gatilhoPontos: { SV: 45, RT: 20 } } })]) {
+    assert.deepEqual(await statusMinimo(txt, 10), com);
+    assert.deepEqual(await statusMinimo(txt, 11), sem);
+    assert.deepEqual(await statusMinimo(txt, 12), sem);
+  }
+  assert.deepEqual([10, 11, 12].map((m) => M.minimoPontos('RT', m)), [17, 20, 20]);
+  assert.deepEqual([10, 11, 12].map((m) => M.minimoPontos('SV', m)), [45, 45, 45]);
+  assert.equal(A.textoMinimoConsultor(), '20 no mês (outubro: 17)');
 });
 
 test('etapa 41: sem nenhum ajuste (ajustes.json ausente ou ilegível) o mínimo do Consultor é 20, nunca o 17 de antes', async () => {
@@ -1942,8 +1957,8 @@ test('consulta: o filtro é só da TELA (canal e busca); o arquivo leva sempre t
   assert.deepEqual(filtrarFechamento(te.linhas, 'Mista', '').map((l) => l.codigo), ['TOTAL']);
   // as abas do arquivo são montadas das linhas inteiras
   const abas = abasFechamento(c, CONFIG);
-  assert.deepEqual(abas.map((a) => a.nome), ['Contexto', 'Consultores', 'Supervisões', 'Estratégicos']);
-  assert.deepEqual(abas.slice(1).map((a) => a.linhas.length), [3, 2, 2]);
+  assert.deepEqual(abas.map((a) => a.nome), ['Contexto', 'Consultores Mista', 'Consultores Segmentada', 'Supervisões Mista', 'Supervisões Segmentada', 'Estratégicos']);
+  assert.deepEqual(abas.slice(1).map((a) => a.linhas.length), [3, 0, 2, 0, 2]);
 });
 
 // ── a planilha .xlsx: lida de volta com um leitor de ZIP independente (CRC bit a bit, não a tabela do gerador) ──
@@ -1985,31 +2000,32 @@ function lerZip(bytes) {
 }
 const linhasDaAba = (xml) => (xml.match(/<row /g) || []).length;
 const celulasDaLinha = (xml, r) => {
-  const m = new RegExp(`<row r="${r}">(.*?)</row>`, 's').exec(xml);
-  return m ? (m[1].match(/<c [^>]*>.*?<\/c>/gs) || []) : [];
+  const m = new RegExp(`<row r="${r}"[^>]*>(.*?)</row>`, 's').exec(xml);
+  return m ? (m[1].match(/<c [^>]*\/>|<c [^>]*>.*?<\/c>/gs) || []) : [];
 };
 
-test('xlsx: o arquivo gerado abre, tem as quatro abas e o CRC de cada parte do ZIP bate', async () => {
+test('xlsx: o arquivo gerado abre, tem as seis abas e o CRC de cada parte do ZIP bate', async () => {
   const { c } = await consultaDe(10, API_FECH, CONF_OUT);
   const z = lerZip(planilhaXlsx(abasFechamento(c, CONFIG)));
   assert.deepEqual(Object.keys(z), ['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels',
-    'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml', 'xl/worksheets/sheet3.xml', 'xl/worksheets/sheet4.xml']);
+    'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml', 'xl/worksheets/sheet3.xml', 'xl/worksheets/sheet4.xml',
+    'xl/worksheets/sheet5.xml', 'xl/worksheets/sheet6.xml']);
   const nomes = [...z['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(nomes, ['Contexto', 'Consultores', 'Supervisões', 'Estratégicos']);
+  assert.deepEqual(nomes, ['Contexto', 'Consultores Mista', 'Consultores Segmentada', 'Supervisões Mista', 'Supervisões Segmentada', 'Estratégicos']);
   // cada aba tem a mesma contagem de linhas da visão (mais o cabeçalho), congelamento e filtro
   const abas = abasFechamento(c, CONFIG);
   abas.forEach((a, i) => {
     const xml = z[`xl/worksheets/sheet${i + 1}.xml`];
     assert.equal(linhasDaAba(xml), a.linhas.length + 1, a.nome + ': linhas');
-    assert.match(xml, /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/, a.nome + ': cabeçalho congelado');
-    assert.match(xml, /<autoFilter ref="A1:[A-Z]+1"\/>/, a.nome + ': filtro');
+    assert.match(xml, /<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"\/>/, a.nome + ': cabeçalho e 1ª coluna congelados');
+    assert.ok(xml.includes(`<autoFilter ref="A1:${colunaXlsx(a.colunas.length)}${a.linhas.length + 1}"/>`), a.nome + ': filtro na tabela inteira');
     assert.match(xml, /<cols><col min="1"/, a.nome + ': larguras de coluna');
-    // cabeçalho na 1ª linha, com o estilo de negrito (s="1")
+    // cabeçalho na 1ª linha, em texto
     const cab = celulasDaLinha(xml, 1);
     assert.equal(cab.length, a.colunas.length, a.nome + ': colunas do cabeçalho');
-    cab.forEach((cel) => assert.match(cel, /s="1" t="inlineStr"/, a.nome + ': cabeçalho em texto e negrito'));
+    cab.forEach((cel) => assert.match(cel, /s="[1-9][0-9]*" t="inlineStr"/, a.nome + ': cabeçalho em texto, com estilo'));
   });
-  assert.equal((z['[Content_Types].xml'].match(/worksheets\/sheet/g) || []).length, 4);
+  assert.equal((z['[Content_Types].xml'].match(/worksheets\/sheet/g) || []).length, 6);
   assert.match(z['xl/styles.xml'], /formatCode="#,##0.0"/);
   assert.match(z['xl/styles.xml'], /formatCode="0.0&quot;%&quot;"/);
 });
@@ -2018,7 +2034,7 @@ test('xlsx: número é NÚMERO (nunca texto) e o % vai truncado em 1 casa, com f
   const { c } = await consultaDe(10, API_FECH, CONF_OUT);
   const abas = abasFechamento(c, CONFIG);
   const z = lerZip(planilhaXlsx(abas));
-  const iCons = abas.findIndex((a) => a.nome === 'Consultores');
+  const iCons = abas.findIndex((a) => a.nome === 'Consultores Mista');
   const xml = z[`xl/worksheets/sheet${iCons + 1}.xml`];
   const cols = abas[iCons].colunas;
   // toda célula de coluna numérica preenchida sai como <v>, e nenhuma como texto
@@ -2028,7 +2044,7 @@ test('xlsx: número é NÚMERO (nunca texto) e o % vai truncado em 1 casa, com f
     cels.forEach((cel) => { porRef[/r="([A-Z]+)\d+"/.exec(cel)[1]] = cel; });
     l.celulas.forEach((v, j) => {
       const cel = porRef[colunaXlsx(j + 1)], tipo = cols[j].tipo;
-      if (v === null || v === undefined || v === '') return assert.equal(cel, undefined, `linha ${i + 2} col ${j + 1}: vazia`);
+      if (v === null || v === undefined || v === '') return assert.match(cel, /^<c r="[A-Z]+\d+" s="\d+"\/>$/, `linha ${i + 2} col ${j + 1}: vazia, só com o estilo`);
       if (tipo === 'volume' || tipo === 'pct' || tipo === 'inteiro') {
         assert.doesNotMatch(cel, /inlineStr/, `${cols[j].rotulo}: número gravado como texto`);
         assert.match(cel, /<v>-?[0-9.]+<\/v>/, `${cols[j].rotulo}: sem valor numérico`);
@@ -2040,7 +2056,7 @@ test('xlsx: número é NÚMERO (nunca texto) e o % vai truncado em 1 casa, com f
     });
   });
   // o % do pilar na planilha é o truncado do motor: 102,5% do SV não vira 103
-  const abaSv = abas.find((a) => a.nome === 'Supervisões');
+  const abaSv = abas.find((a) => a.nome === 'Supervisões Mista');
   const jPct = abaSv.colunas.findIndex((x) => x.rotulo === 'Sabores · %');
   const lSv = abaSv.linhas.find((l) => l.codigo === 'Sv. Nv.1');
   assert.equal(lSv.celulas[jPct], 102.5);
@@ -2048,6 +2064,65 @@ test('xlsx: número é NÚMERO (nunca texto) e o % vai truncado em 1 casa, com f
   // nenhum valor de prêmio, orçamento ou custo e nenhum dado de cliente em nenhuma aba
   const tudo = Object.values(z).join('\n');
   assert.doesNotMatch(tudo, /iPhone|PS5|Air Fryer|Lava-louças|R\$|orçament|\bcusto\b|\bcliente/i);
+});
+
+test('xlsx: cada aba por canal traz só as linhas e os pilares do canal dela, sem perder nem repetir linha', async () => {
+  const { c } = await consultaDe(10, API_FECH, CONF_OUT);
+  // N3 passa para Segmentada só nesta cópia: a fixture de outubro tem as três rotas em Mista
+  const c2 = { ...c, consultor: c.consultor.map((l) => (l.codigo === 'N3' ? { ...l, canal: 'Segmentada' } : l)) };
+  const abas = abasFechamento(c2, CONFIG);
+  const aba = (n) => abas.find((a) => a.nome === n);
+  const pilaresDe = (a) => a.colunas.filter((x) => / · Meta$/.test(x.rotulo)).map((x) => x.grupo);
+  assert.deepEqual(aba('Consultores Mista').linhas.map((l) => l.codigo).sort(), ['N1', 'N2']);
+  assert.deepEqual(aba('Consultores Segmentada').linhas.map((l) => l.codigo), ['N3']);
+  for (const n of ['Consultores', 'Supervisões']) for (const canal of ['Mista', 'Segmentada']) {
+    const a = aba(`${n} ${canal}`);
+    assert.deepEqual(pilaresDe(a), require('../src/adapter.js').pilaresDoMes(CONFIG, 10, canal).map((p) => ROT_PILAR_T(p.nome)), a.nome);
+    a.linhas.forEach((l) => assert.equal(l.celulas.length, a.colunas.length, a.nome + ': uma célula por coluna'));
+  }
+  // os valores são os da visão inteira: separar por canal não muda número nenhum
+  const inteira = tabelaFechamento(c, 'consultor'), sep = aba('Consultores Mista');
+  sep.linhas.forEach((l) => sep.colunas.forEach((col, j) => assert.equal(l.celulas[j], celula(inteira, l.codigo, col.rotulo), `${l.codigo}: ${col.rotulo}`)));
+});
+
+test('xlsx: cores do painel, cabeçalho do resultado preto, números centralizados e formatação condicional pela coluna do gatilho', async () => {
+  const { c } = await consultaDe(10, API_FECH, CONF_OUT);
+  const abas = abasFechamento(c, CONFIG), z = lerZip(planilhaXlsx(abas));
+  const est = z['xl/styles.xml'];
+  const fundos = est.match(/<fill>.*?<\/fill>/gs).slice(0, +/<fills count="(\d+)"/.exec(est)[1]);
+  const xfs = est.split('<cellXfs')[1].split('</cellXfs>')[0].match(/<xf .*?fillId="\d+"/gs);
+  const fundoDe = (cel) => {
+    const xf = xfs[Number(/ s="(\d+)"/.exec(cel)[1])];
+    return (/fgColor rgb="FF([0-9A-F]{6})"/.exec(fundos[Number(/fillId="(\d+)"/.exec(xf)[1])]) || [])[1];
+  };
+  const alinhamento = (cel) => /horizontal="(\w+)"/.exec(est.split('<cellXfs')[1].split('<xf ')[Number(/ s="(\d+)"/.exec(cel)[1]) + 1])[1];
+  for (const [nome, pontos, refri] of [['Consultores Mista', 'Pontos do mês', '% Refrigerantes'],
+                                       ['Supervisões Mista', 'Pontos acumulados do trimestre', '% Refrigerantes acumulado']]) {
+    const i = abas.findIndex((a) => a.nome === nome), a = abas[i], xml = z[`xl/worksheets/sheet${i + 1}.xml`];
+    const ix = (r) => a.colunas.findIndex((x) => x.rotulo === r), letra = (r) => colunaXlsx(ix(r) + 1);
+    // preto só no cabeçalho, exatamente de "Pontos dos pilares" a "Posição oficial"; as células dessas colunas, sem fundo
+    const bloco = (j) => j >= ix('Pontos dos pilares') && j <= ix('Posição oficial');
+    celulasDaLinha(xml, 1).forEach((cel, j) => assert.equal(fundoDe(cel) === '000000', bloco(j), `${nome}: ${a.colunas[j].rotulo}`));
+    celulasDaLinha(xml, 2).forEach((cel, j) => {
+      if (bloco(j)) assert.equal(fundoDe(cel), undefined, `${nome}: ${a.colunas[j].rotulo} sem fundo`);
+      // número sempre centralizado
+      if (['volume', 'pct', 'inteiro'].includes(a.colunas[j].tipo)) assert.equal(alinhamento(cel), 'center', `${nome}: ${a.colunas[j].rotulo}`);
+    });
+    assert.equal(fundoDe(celulasDaLinha(xml, 1)[ix('Sabores · Meta')]), '0F7A37');
+    // condicional: só os pontos do gatilho, o % de Refrigerantes e o status, cada um lendo a coluna certa
+    const cf = Object.fromEntries([...xml.matchAll(/<conditionalFormatting sqref="([A-Z]+)2:[A-Z]+(\d+)">(.*?)<\/conditionalFormatting>/gs)]
+      .map((m) => { assert.equal(Number(m[2]), a.linhas.length + 1); return [m[1], m[3]]; }));
+    assert.deepEqual(Object.keys(cf).sort(), [letra(pontos), letra(refri), letra('Status')].sort());
+    assert.ok(cf[letra(pontos)].includes(`$${letra('Gatilho de pontos')}2=&quot;sim&quot;`));
+    assert.ok(cf[letra(refri)].includes(`$${letra('Gatilho de volume')}2=&quot;sim&quot;`));
+    for (const t of [M.REGRAS.status.dentro, M.REGRAS.status.fora, M.REGRAS.status.nenhum]) {
+      assert.ok(cf[letra('Status')].includes(`2=&quot;${t}&quot;`), 'status ' + t);
+    }
+  }
+  // no status só a letra muda: os três últimos estilos não têm preenchimento; os dois do gatilho têm
+  assert.deepEqual(est.match(/<dxf>.*?<\/dxf>/gs).map((d) => /<fill>/.test(d)), [true, true, false, false, false]);
+  // aba sem linha nenhuma não leva formatação condicional (intervalo invertido estraga o arquivo)
+  assert.doesNotMatch(z['xl/worksheets/sheet3.xml'], /conditionalFormatting/);
 });
 
 test('xlsx: utilitários (coluna, nome de aba e CRC) e recusa sem aba', () => {
@@ -2061,7 +2136,7 @@ test('xlsx: utilitários (coluna, nome de aba e CRC) e recusa sem aba', () => {
   assert.throws(() => planilhaXlsx([]), /nenhuma aba/);
 });
 
-test('xlsx: a aba Contexto diz o estado, a origem e o cálculo, e conta as linhas das três visões', async () => {
+test('xlsx: a aba Contexto diz o estado, a origem e o cálculo, e conta as linhas de cada aba', async () => {
   const { c } = await consultaDe(10, API_FECH_PREVIA, CONF_OUT);
   const ctx = contextoFechamento(c, CONFIG);
   const mapa = Object.fromEntries(ctx.linhas.map((l) => l.celulas));
@@ -2073,10 +2148,10 @@ test('xlsx: a aba Contexto diz o estado, a origem e o cálculo, e conta as linha
   assert.match(mapa['Cálculo'], /motor do painel/);
   assert.match(mapa['% exibido'], /truncado/);
   assert.match(mapa['Gatilho de volume'], /95%/);
-  assert.match(mapa['Gatilho de pontos'], new RegExp(`Consultor ${M.REGRAS.gatilhoPontos.RT} no mês`));
+  assert.match(mapa['Gatilho de pontos'], new RegExp(`Consultor ${M.minimoPontos('RT', 10)} em outubro`));
   assert.match(mapa['Bônus de confronto'], /as rotas da mesa não recebem/);
   assert.match(mapa['Estratégicos'], /sem pontos, sem gatilhos e sem premiação/);
-  assert.equal(mapa['Linhas'], 'Consultores: 3 · Supervisões: 2 · Estratégicos: 2');
+  assert.equal(mapa['Linhas'], 'Consultores Mista: 3 · Consultores Segmentada: 0 · Supervisões Mista: 2 · Supervisões Segmentada: 0 · Estratégicos: 2');
   assert.match(mapa['Missões Guiadas'], /em outubro entra validada em 100%/);
   assert.deepEqual(ctx.colunas.map((x) => x.rotulo), ['Item', 'Conteúdo']);
 });
@@ -2827,8 +2902,8 @@ test('troca na exportação: a aba Supervisões marca a linha trocada e a aba Co
   assert.ok(/aplicada/.test(linha.celulas[1]));
   // mês sem troca declarada: a aba Contexto não ganha linha nenhuma
   assert.equal(contextoFechamento(limpo.c, cfgNov()).linhas.some((l) => /^Troca de apuração/.test(l.codigo)), false);
-  // e o arquivo continua abrindo, com as mesmas quatro abas
-  assert.deepEqual(abasFechamento(c, cfgNov()).map((a) => a.nome), ['Contexto', 'Consultores', 'Supervisões', 'Estratégicos']);
+  // e o arquivo continua abrindo, com as mesmas abas
+  assert.deepEqual(abasFechamento(c, cfgNov()).map((a) => a.nome), ['Contexto', 'Consultores Mista', 'Consultores Segmentada', 'Supervisões Mista', 'Supervisões Segmentada', 'Estratégicos']);
 });
 
 test('troca: os textos da tela e da planilha saem do adaptador (a tela não escreve nenhum)', () => {
