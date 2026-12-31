@@ -2372,7 +2372,7 @@ function ligarAdmin(){
           { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
         a.download = nome; document.body.appendChild(a); a.click(); a.remove();
       } catch (e) { return msg('Não foi possível gerar a planilha: ' + e.message); }
-      msg(`${nome} baixado: abas Contexto, Consultores, Supervisões e Estratégicos, com todas as linhas (os filtros desta tela não recortam o arquivo).`
+      msg(`${nome} baixado: abas Contexto, ${ABAS_FECHAMENTO.map(a=>a.nome).join(', ')}, com todas as linhas (os filtros desta tela não recortam o arquivo).`
         + (c.previa ? ' O mês está em PRÉVIA: a aba Contexto registra que os números ainda podem mudar.' : ''));
     });
     renderFechamento();

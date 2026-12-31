@@ -139,7 +139,7 @@ Desde 23/11/2026 ela traz também o **quadro de pontuação da Band** (faixas no
 ## 3. Comandos (todos verificados nesta máquina)
 
 ```bash
-# testes do painel — 263 testes (64 do motor, 199 do adaptador); precisa de Node 18+
+# testes do painel — 265 testes (64 do motor, 201 do adaptador); precisa de Node 18+
 node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js
 
 # testes do painel Campari Club — 295 testes (88 do motor, 207 do adaptador)
@@ -867,16 +867,20 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
   **motor** — nenhuma conta nova — e `tabelaFechamento` monta as três visões (Consultor, Supervisão e Estratégicos) numa
   definição só, usada pela tela e pela planilha. Estratégicos sai dos `totais` do snapshot; sem eles, a visão diz
   "indisponível" e **não** soma rotas. Mês sem os 5 pilares não apura nada. A exportação é um `.xlsx` gerado no próprio
-  navegador (`planilhaXlsx`: ZIP "stored" + XML, sem biblioteca externa), com as abas Contexto, Consultores, Supervisões
-  e Estratégicos e **todas** as linhas — os filtros da tela não recortam o arquivo. Na planilha, volume é número com 1
+  navegador (`planilhaXlsx`: ZIP "stored" + XML, sem biblioteca externa), com as abas Contexto, Consultores e
+  Supervisões (uma por canal, `ABAS_FECHAMENTO`) e Estratégicos e **todas** as linhas — os filtros da tela não recortam o arquivo. Na planilha, volume é número com 1
   casa e o % é o **truncado** do motor com formato de 1 casa (o formato nunca pode arredondar o que a regra trunca).
+  **Cores (31/12/2026):** pilares nas cores do painel, "Pontos dos pilares" a "Posição oficial" em preto
+  e formatação condicional que lê a coluna "Gatilho de ..." do motor (`corDoGatilho`), sem repetir mínimo nenhum; no SV a
+  cor dos pontos é no **acumulado**. Nomes das abas, cabeçalho na linha 1 e rótulos das colunas são lidos pela skill
+  `fechamento-incentivo`: não mude sem ajustar a skill.
 
 ## 8. Checklist antes do PR
 
 1. `git fetch origin` e branch atualizada com a `main`.
 2. `python painel-q4/scripts/build.py` e `python painel-campari/scripts/build.py` rodados, e `git diff --stat` mostra só a
    mudança esperada.
-3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 263 passando; e
+3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 265 passando; e
    `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 295 passando.
 4. `cd backend && python -m unittest discover -s tests -t .` — 318 passando.
 5. Painel aberto (`servir.py`) sem erro novo no console.
