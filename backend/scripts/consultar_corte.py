@@ -117,6 +117,24 @@ def por_status(cons, anomes: str, extra: str) -> dict:
     return saida
 
 
+def notas_do_corte(cons, anomes: str, ate: date, coluna: str) -> list[dict]:
+    """Notas dos pedidos do dia 1 do mês até o corte, pelo agrupador do PRODUTO e com ou sem chave de meta: é onde a
+    nota cancelada aparece (ela perde a chave de meta e some das outras consultas). Só contagem e volume, sem número."""
+    lit = literal(cons, coluna, anomes)
+    inicio = date(int(anomes[:4]), int(anomes[4:]), 1)
+    linhas = cons.linhas(M.OBJ_META, [CM.AGRUPADOR, CM.NF_STATUS, CM.META_ANOMES, CM.NF, CM.VOL_MES],
+                         e(ou(CM.AGRUPADOR, M.AGRUPADORES_CONSULTA), M.FILTRO_PEDIDOS_ONLINE,
+                           f"{coluna} ge {lit(inicio)} and {coluna} lt {lit(date.fromordinal(ate.toordinal() + 1))}"))
+    grupos: dict = {}
+    for l in linhas:
+        chave = (limpar(l.get(CM.AGRUPADOR)), limpar(l.get(CM.NF_STATUS)), limpar(l.get(CM.META_ANOMES)))
+        g = grupos.setdefault(chave, [set(), 0.0])
+        g[0].add(limpar(l.get(CM.NF)))
+        g[1] += float(l.get(CM.VOL_MES) or 0)
+    return [{"agrupador": a, "status": s, "mes_da_meta": m, "notas": len(n), "volume": round(v, 2)}
+            for (a, s, m), (n, v) in sorted(grupos.items())]
+
+
 def total(medida: dict, produto: str) -> list:
     return [round(sum(l[produto][0] for l in medida.values()), 2), sum(l[produto][1] for l in medida.values())]
 
@@ -139,7 +157,7 @@ def consultar(cons, anomes: str, ate: date, colunas: list[str]) -> dict:
                     for p in PRODUTOS}
         doc["cortes"][c] = {"ate": antes, "depois": depois, "no_dia": medir(cons, anomes, gcs, f_dia),
                              "status_ate": por_status(cons, anomes, f_ate),
-                             "volume_sem_data": sem_data}
+                             "volume_sem_data": sem_data, "notas": notas_do_corte(cons, anomes, ate, c)}
     return doc
 
 
@@ -160,6 +178,10 @@ def resumo(doc: dict) -> str:
         for c, r in doc["cortes"].items():
             linhas.append(f"\nStatus das notas em `{c}` até o corte [volume, cobertura]: {r['status_ate']}")
             linhas.append(f"\nVolume sem data em `{c}`: {r['volume_sem_data']}")
+            linhas += [f"\nNotas dos pedidos do dia 1 até o corte em `{c}`, com e sem chave de meta:", "",
+                       "| Agrupador | Status | Mês da meta | Notas | Volume |", "|---|---|---|---|---|"]
+            linhas += [f"| {n['agrupador']} | {n['status']} | {n['mes_da_meta']} | {n['notas']} | {n['volume']} |"
+                       for n in r["notas"]]
     return "\n".join(linhas) + "\n"
 
 

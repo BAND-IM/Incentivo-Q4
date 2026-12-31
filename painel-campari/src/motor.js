@@ -63,7 +63,7 @@
   'use strict';
 
   const REGRAS = {
-    versao: '1.22',
+    versao: '1.23',
     meses: [10, 11, 12], // vigência: outubro, novembro e dezembro de 2026
     // Trava do % do mês de Aperitivo (regras, seção 3): 130% em outubro e novembro; dezembro sem trava (null).
     trava: { 10: 130, 11: 130, 12: null },

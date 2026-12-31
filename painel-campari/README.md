@@ -15,11 +15,11 @@ segue o que elas descrevem e **não decide** por conta própria. Desde a v1.12 e
 O mínimo de volume da etapa 4K não é mais exigido (`REGRAS.minimoVolume.exigido = false`): "Bateu!" e posição oficial saem só do
 gatilho de Skyy. As seções das etapas 4H e 4K abaixo são histórico.
 
-## Encerrado em 24/12/2026 (regras v1.22, seção 12)
+## Encerrado em 24/12/2026 (regras v1.23, seção 12)
 
-O painel fica visível, com a mensagem de encerramento por cima (`ENCERRAMENTO.aviso` em `src/adapter.js`). Dezembro sai de
+O painel fica limpo desde 31/12/2026: a mensagem por cima está desligada (`ENCERRAMENTO.aviso: false` em `src/adapter.js`). Dezembro sai de
 `frontend/campari-corte-202612.json`: pedidos lançados até 24/12, notas acertadas e em aberto. O workflow "Atualizar dados" regrava o
-Real a cada rodada, até todas as notas fecharem. Para tirar o aviso: `aviso: false`, build e testes.
+Real a cada rodada, até todas as notas fecharem.
 
 ## Estado: etapa 4Q — troca de SV em outubro (v1.17)
 

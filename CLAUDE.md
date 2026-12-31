@@ -145,7 +145,7 @@ node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js
 # testes do painel Campari Club — 295 testes (88 do motor, 207 do adaptador)
 node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js
 
-# testes do back-end — 318 testes, sem rede (Datasphere falso e simulado)
+# testes do back-end — 319 testes, sem rede (Datasphere falso e simulado)
 cd backend && python -m unittest discover -s tests -t .
 
 # Real do Total Band da API x Real do SAC (só leitura; relatório em saida/descoberta/)
@@ -422,17 +422,18 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
   atrás do %, com o tier vindo de `motor.faixaPontos` (o `% Refri` continua sem quadradinho). A linha TOTAL deixou de
   ter paleta própria e usa a `.trow.gtot` compartilhada. Nenhum número da tabela mudou.
 
-### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.22 de 29/12/2026)
+### Campari Club (fonte de verdade: `painel-campari/docs/regras.md`, v1.23 de 31/12/2026)
 
 - **Só a cobertura habilita (29/12/2026, decisão da Karen; regras v1.21, seções 2 e 5):** "Bateu!" e posição oficial dependem
   **só** do gatilho de cobertura de Skyy (média simples de nov e dez ≥ 100%). O volume, na soma dos três meses, só ordena.
   `REGRAS.minimoVolume.exigido = false` desliga o mínimo em `gatilhoPilares`; o % continua calculado. Onde este arquivo fala em
   "dois pilares" ou "mínimo de volume" para o Campari, é o histórico: vale esta regra.
 
-- **Encerrado (28 e 29/12/2026; regras v1.22, seção 12):** contam os **pedidos lançados até 24/12/2026** (`DTA_PED_Pedido`), com nota
+- **Encerrado (28 a 31/12/2026; regras v1.23, seção 12):** contam os **pedidos lançados até 24/12/2026** (`DTA_PED_Pedido`), com nota
   Acertado ou Em Aberto. Dezembro sai sempre de `frontend/campari-corte-202612.json`, nunca da API nem do `fechado/202612.json`; o
   workflow "Atualizar dados" regrava o Real dele a cada rodada (`backend/scripts/atualizar_corte_campari.py`) até não haver nota em
-  aberto (`corte.notas_fechadas`). O painel fica visível, com a mensagem por cima (`ENCERRAMENTO.aviso`).
+  aberto (`corte.notas_fechadas`). O painel fica limpo desde 31/12/2026: a mensagem por cima está desligada
+  (`ENCERRAMENTO.aviso: false`).
 
 - **Motor único, como no Q4:** % do mês, trava, soma, ordem, posição, gatilho, mínimo de volume, posição oficial,
   status e meta dia de cobertura só em `painel-campari/src/motor.js`. O adaptador lê a API e entrega; a tela só lê o resultado.
@@ -878,7 +879,7 @@ interpretações a confirmar: sinalize no painel, **não decida sozinho**. Em re
    mudança esperada.
 3. `node --test painel-q4/tests/motor.test.js painel-q4/tests/adapter.test.js` — 263 passando; e
    `node --test painel-campari/tests/motor.test.js painel-campari/tests/adapter.test.js` — 295 passando.
-4. `cd backend && python -m unittest discover -s tests -t .` — 318 passando.
+4. `cd backend && python -m unittest discover -s tests -t .` — 319 passando.
 5. Painel aberto (`servir.py`) sem erro novo no console.
 6. O diff **não** contém `api/v1/` nem `frontend/ajustes.json` (exceção: PR que muda de propósito a chave `campari`,
    e só ela mais o `atualizado_em`).

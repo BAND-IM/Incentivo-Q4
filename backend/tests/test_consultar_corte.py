@@ -57,6 +57,15 @@ class TestConsultarCorte(unittest.TestCase):
         st = C.consultar(cenario(), "202611", ATE, ["DT_TESTE"])["cortes"]["DT_TESTE"]["status_ate"]["Aperitivo"]
         self.assertEqual({k: v[0] for k, v in st.items()}, {"Acertado": 15, "Cancelada": 99})
 
+    def test_nota_cancelada_sem_chave_de_meta_aparece_na_conferencia(self):
+        cons = cenario()
+        cons.dados[M.OBJ_META][3].update({CM.META_ANOMES: "210012", CM.META_AGRUPADOR: "--", CM.NF: "N1"})
+        r = C.consultar(cons, "202611", ATE, ["DT_TESTE"])["cortes"]["DT_TESTE"]
+        self.assertNotIn("Cancelada", r["status_ate"]["Aperitivo"])
+        self.assertIn({"agrupador": "Aperitivo", "status": "Cancelada", "mes_da_meta": "210012", "notas": 1,
+                       "volume": 99}, r["notas"])
+        self.assertNotIn("N1", json.dumps(r))
+
     def test_linha_sem_data_e_informada_e_nao_distribuida(self):
         cons = cenario()
         cons.dados[M.OBJ_META][0]["DT_TESTE"] = None

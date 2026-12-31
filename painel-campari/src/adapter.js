@@ -47,15 +47,14 @@ const CONFIG = {
 
 /*
  * Encerramento do incentivo (28/12/2026; regras v1.20, seção 12): só contam as vendas até 24/12/2026.
- *   - `aviso`: true = o painel aparece inteiro e navegável, com um véu e a `mensagem` por cima (regras v1.22).
- *     Para tirar o aviso com o resultado final: false e rodar o build;
+ *   - `aviso`: false desde 31/12/2026 (regras v1.23) = painel limpo. true = véu e `mensagem` por cima do painel;
  *   - `corte`: o mês do corte sai SEMPRE deste arquivo (volume e cobertura), nunca da API nem do
  *     fechado/AAAAMM.json, que continuam somando as vendas de depois de 24/12. Mesmo formato do fechado. Desde a
  *     v1.22 o workflow o regrava com os pedidos até 24/12 e o status de hoje das notas, até todas fecharem
  *     (backend/scripts/atualizar_corte_campari.py). Ele também é o mês vigente e o "Dados de" da tela.
  */
 const ENCERRAMENTO = {
-  aviso: true,
+  aviso: false,
   mensagem: 'Incentivo Encerrado - Resultado após o fechamento oficial das notas',
   corte: { anomes: '202612', vendasAte: '2026-12-24', arquivo: './campari-corte-202612.json' },
 };
