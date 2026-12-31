@@ -628,9 +628,10 @@ test('regressão: outubro pela API (fixture) dá o mesmo resultado de antes da v
 // mudar). O helper fica, fixando o mínimo da fixture qualquer que seja o padrão do dia; é com ele que o teste do
 // impacto, logo abaixo, mede o 17 com que OUTUBRO foi apurado.
 const comMinimoRT = (valor, fn) => {
-  const guardado = M.REGRAS.gatilhoPontos.RT;
-  M.REGRAS.gatilhoPontos.RT = valor;
-  try { return fn(); } finally { M.REGRAS.gatilhoPontos.RT = guardado; }
+  // o mínimo próprio de outubro (17, desde 31/12/2026) sai junto: aqui vale um valor só, o pedido
+  const guardado = M.REGRAS.gatilhoPontos.RT, doMes = M.REGRAS.gatilhoPontosMes;
+  M.REGRAS.gatilhoPontos.RT = valor; M.REGRAS.gatilhoPontosMes = {};
+  try { return fn(); } finally { M.REGRAS.gatilhoPontos.RT = guardado; M.REGRAS.gatilhoPontosMes = doMes; }
 };
 
 test('regressão: outubro pela base embutida (data.json) dá o mesmo resultado de antes da virada', () => {
@@ -640,15 +641,14 @@ test('regressão: outubro pela base embutida (data.json) dá o mesmo resultado d
   assert.deepEqual(res, esperado);
 });
 
-test('mínimo 20 no padrão (24/11/2026): outubro sai igual à fixture, e é o 17 de então que muda elegibilidade, posição e status', () => {
+test('outubro usa o mínimo próprio de 17 (31/12/2026): só muda elegibilidade, posição e status de Consultor com 17 a 19 pontos', () => {
   const base = require('../data/data.json');
   const esperado = require('./fixtures/regressao-outubro-base.json').base; // gravada com o mínimo 20
-  const agora = resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada)); // padrão de hoje: 20, o da fixture
   // resumoRes: [id, cargo, canal, pilares, pontosMes, pontosAcumulados, pctTexto, volume.atingido, elegivel, posicao, status]
-  assert.deepEqual(agora, esperado, 'o padrão de hoje (20) reproduz a fixture inteira, sem forçar nada');
-  // o 17 que valeu de 29/10 a 24/11/2026 — e com que OUTUBRO foi apurado — muda só elegibilidade, posição e
+  // o 17 com que OUTUBRO foi apurado vem do padrão do motor (`gatilhoPontosMes`), sem forçar nada, e muda só elegibilidade, posição e
   // status, e só de Consultor com 17, 18 ou 19 pontos e o gatilho de volume. Pontos, % e canais não se mexem.
-  const com17 = comMinimoRT(17, () => resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada)));
+  const com17 = resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada));
+  assert.deepEqual(com17, comMinimoRT(17, () => resumoRes(M.calcular(montarEntrada(base, CONFIG).entrada))));
   assert.equal(com17.length, esperado.length);
   assert.deepEqual(com17.map((l) => l.slice(0, 8)), esperado.map((l) => l.slice(0, 8)));
   const mudaram = com17.filter((l, i) => JSON.stringify(l.slice(8)) !== JSON.stringify(esperado[i].slice(8)));
@@ -1349,21 +1349,22 @@ test('ajustes: ajustes.json antigo (sem campos novos) lido pelo carregarAjustes 
 });
 
 // ── mínimo de pontos do Consultor: 20, padrão do motor desde 24/11/2026 (informado pela Karen em 08/12/2026) ──
-// rotas fictícias na Mista de outubro: Missões Guiadas validada (3) + 4 pilares de volume; Refrigerantes em 96% para todas
+// rotas fictícias na Mista de novembro (mês sem mínimo próprio): Missões Guiadas em 100% (3) + 4 pilares de volume; Refrigerantes em 96% para todas
 const PCT_MIN = { R16: [105, 105, 100, 80], R17: [105, 105, 90, 90], R19: [105, 105, 100, 100], R20: [105, 105, 105, 90] };
 const PIL_MIN = ['Volume Sabores', 'Volume Retornáveis', 'Volume Sucos', 'Volume Powerade'];
-const ENTRADA_MIN = { mesRef: 10, pilaresConfig: CONFIG.pilaresConfig, confrontos: [],
+const entradaMin = (mes) => ({ mesRef: mes, pilaresConfig: CONFIG.pilaresConfig.filter((c) => c.mes === mes), confrontos: [],
   pessoas: Object.keys(PCT_MIN).map((id) => ({ id, nome: id, cargo: 'RT', canal: 'Mista', unidade: 'Fx', id_supervisor: null })),
-  medidas: Object.entries(PCT_MIN).flatMap(([id, ps]) => ps.map((p, i) => ({ id, mes: 10, pilar: PIL_MIN[i], meta: 100, real: p, online: 0 }))
-    .concat([{ id, mes: 10, pilar: 'Refrigerantes', meta: 100, real: 96, online: 0 }])) };
+  medidas: Object.entries(PCT_MIN).flatMap(([id, ps]) => ps.map((p, i) => ({ id, mes, pilar: PIL_MIN[i], meta: 100, real: p, online: 0 }))
+    .concat([{ id, mes, pilar: 'Refrigerantes', meta: 100, real: 96, online: 0 }],
+      mes === 10 ? [] : [{ id, mes, pilar: 'Missões Guiadas', meta: 10, real: 10, online: 0 }])) });
 const PREMIADAS_MIN = { SV: { Mista: 12, Segmentada: 2 }, RT: { Mista: 2, Segmentada: 10 } }; // 2 premiadas, para ver os dois status
 /** Carrega o ajustes.json publicado (texto; null = 404), aplica nas REGRAS e devolve [pontos, status] de cada rota. */
-const statusMinimo = async (texto) => {
+const statusMinimo = async (texto, mes = 11) => {
   const guardado = JSON.parse(JSON.stringify(M.REGRAS));
   try {
     const aj = await comAjustes(texto, undefined, () => carregarAjustes(CONFIG));
     aplicarAjustes(aj.ativo, JSON.parse(JSON.stringify(CONFIG)), M.REGRAS);
-    return Object.fromEntries(M.calcular(ENTRADA_MIN).pessoas.map((p) => [p.id, [p.pontosMes, p.status]]));
+    return Object.fromEntries(M.calcular(entradaMin(mes)).pessoas.map((p) => [p.id, [p.pontosMes, p.status]]));
   } finally { Object.assign(M.REGRAS, guardado); }
 };
 
@@ -1378,6 +1379,20 @@ test('mínimo do Consultor: 20 vem do padrão do motor (19 = "-", 20 com status)
   // e o arquivo também move o mínimo para cima: com 21 nem a rota de 20 pontos bate
   assert.deepEqual(await statusMinimo(JSON.stringify({ regras: { gatilhoPontos: { SV: 60, RT: 21 }, premiadas: PREMIADAS_MIN } })), {
     R16: [16, '-'], R17: [17, '-'], R19: [19, '-'], R20: [20, '-'] });
+});
+
+test('mínimo do Consultor por mês: 17 em outubro, 20 em novembro e dezembro, com ou sem ajustes.json', async () => {
+  const com = { R16: [16, '-'], R17: [17, 'Bateu!'], R19: [19, 'Bateu!'], R20: [20, 'Bateu!'] };
+  const sem = { R16: [16, '-'], R17: [17, '-'], R19: [19, '-'], R20: [20, 'Bateu!'] };
+  // o ajustes.json publicado não tem mês e traz o 20: ele não pode derrubar o 17 de outubro
+  for (const txt of [null, JSON.stringify({ regras: { gatilhoPontos: { SV: 45, RT: 20 } } })]) {
+    assert.deepEqual(await statusMinimo(txt, 10), com);
+    assert.deepEqual(await statusMinimo(txt, 11), sem);
+    assert.deepEqual(await statusMinimo(txt, 12), sem);
+  }
+  assert.deepEqual([10, 11, 12].map((m) => M.minimoPontos('RT', m)), [17, 20, 20]);
+  assert.deepEqual([10, 11, 12].map((m) => M.minimoPontos('SV', m)), [45, 45, 45]);
+  assert.equal(A.textoMinimoConsultor(), '20 no mês (outubro: 17)');
 });
 
 test('etapa 41: sem nenhum ajuste (ajustes.json ausente ou ilegível) o mínimo do Consultor é 20, nunca o 17 de antes', async () => {
@@ -2070,7 +2085,7 @@ test('xlsx: cada aba por canal traz só as linhas e os pilares do canal dela, se
   sep.linhas.forEach((l) => sep.colunas.forEach((col, j) => assert.equal(l.celulas[j], celula(inteira, l.codigo, col.rotulo), `${l.codigo}: ${col.rotulo}`)));
 });
 
-test('xlsx: cores do painel, bloco de resultado preto e formatação condicional pela coluna do gatilho', async () => {
+test('xlsx: cores do painel, cabeçalho do resultado preto, números centralizados e formatação condicional pela coluna do gatilho', async () => {
   const { c } = await consultaDe(10, API_FECH, CONF_OUT);
   const abas = abasFechamento(c, CONFIG), z = lerZip(planilhaXlsx(abas));
   const est = z['xl/styles.xml'];
@@ -2080,13 +2095,19 @@ test('xlsx: cores do painel, bloco de resultado preto e formatação condicional
     const xf = xfs[Number(/ s="(\d+)"/.exec(cel)[1])];
     return (/fgColor rgb="FF([0-9A-F]{6})"/.exec(fundos[Number(/fillId="(\d+)"/.exec(xf)[1])]) || [])[1];
   };
+  const alinhamento = (cel) => /horizontal="(\w+)"/.exec(est.split('<cellXfs')[1].split('<xf ')[Number(/ s="(\d+)"/.exec(cel)[1]) + 1])[1];
   for (const [nome, pontos, refri] of [['Consultores Mista', 'Pontos do mês', '% Refrigerantes'],
                                        ['Supervisões Mista', 'Pontos acumulados do trimestre', '% Refrigerantes acumulado']]) {
     const i = abas.findIndex((a) => a.nome === nome), a = abas[i], xml = z[`xl/worksheets/sheet${i + 1}.xml`];
     const ix = (r) => a.colunas.findIndex((x) => x.rotulo === r), letra = (r) => colunaXlsx(ix(r) + 1);
-    // preto, no cabeçalho e nas células, exatamente de "Pontos dos pilares" a "Posição oficial"
-    for (const r of [1, 2]) celulasDaLinha(xml, r).forEach((cel, j) => assert.equal(fundoDe(cel) === '000000',
-      j >= ix('Pontos dos pilares') && j <= ix('Posição oficial'), `${nome} linha ${r}: ${a.colunas[j].rotulo}`));
+    // preto só no cabeçalho, exatamente de "Pontos dos pilares" a "Posição oficial"; as células dessas colunas, sem fundo
+    const bloco = (j) => j >= ix('Pontos dos pilares') && j <= ix('Posição oficial');
+    celulasDaLinha(xml, 1).forEach((cel, j) => assert.equal(fundoDe(cel) === '000000', bloco(j), `${nome}: ${a.colunas[j].rotulo}`));
+    celulasDaLinha(xml, 2).forEach((cel, j) => {
+      if (bloco(j)) assert.equal(fundoDe(cel), undefined, `${nome}: ${a.colunas[j].rotulo} sem fundo`);
+      // número sempre centralizado
+      if (['volume', 'pct', 'inteiro'].includes(a.colunas[j].tipo)) assert.equal(alinhamento(cel), 'center', `${nome}: ${a.colunas[j].rotulo}`);
+    });
     assert.equal(fundoDe(celulasDaLinha(xml, 1)[ix('Sabores · Meta')]), '0F7A37');
     // condicional: só os pontos do gatilho, o % de Refrigerantes e o status, cada um lendo a coluna certa
     const cf = Object.fromEntries([...xml.matchAll(/<conditionalFormatting sqref="([A-Z]+)2:[A-Z]+(\d+)">(.*?)<\/conditionalFormatting>/gs)]
@@ -2127,7 +2148,7 @@ test('xlsx: a aba Contexto diz o estado, a origem e o cálculo, e conta as linha
   assert.match(mapa['Cálculo'], /motor do painel/);
   assert.match(mapa['% exibido'], /truncado/);
   assert.match(mapa['Gatilho de volume'], /95%/);
-  assert.match(mapa['Gatilho de pontos'], new RegExp(`Consultor ${M.REGRAS.gatilhoPontos.RT} no mês`));
+  assert.match(mapa['Gatilho de pontos'], new RegExp(`Consultor ${M.minimoPontos('RT', 10)} em outubro`));
   assert.match(mapa['Bônus de confronto'], /as rotas da mesa não recebem/);
   assert.match(mapa['Estratégicos'], /sem pontos, sem gatilhos e sem premiação/);
   assert.equal(mapa['Linhas'], 'Consultores Mista: 3 · Consultores Segmentada: 0 · Supervisões Mista: 2 · Supervisões Segmentada: 0 · Estratégicos: 2');

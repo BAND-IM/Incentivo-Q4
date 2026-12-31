@@ -215,8 +215,8 @@ fechado** de cada mês, além da **consulta do fechamento do mês**, que é só 
   circular sem contexto. Nada é consultado ao vivo e nada é recalculado fora do motor: pontos, %, gatilhos, status e
   ranking saem de `motor.js`, com os dados e os pilares daquele mês (mês sem os 5 pilares não apura nada). A planilha
   é gerada no próprio navegador, sem biblioteca externa (um .xlsx é um ZIP de XMLs: `planilhaXlsx` no adaptador).
-  **Cores da planilha (31/12/2026):** cada pilar na cor dele no painel, o bloco de "Pontos dos pilares"
-  a "Posição oficial" em preto com letra branca e formatação condicional: verde (bateu) ou vermelho (não bateu) nos
+  **Cores da planilha (31/12/2026):** cada pilar na cor dele no painel, o cabeçalho de "Pontos dos
+  pilares" a "Posição oficial" em preto (células brancas), números centralizados e formatação condicional: verde (bateu) ou vermelho (não bateu) nos
   pontos e no % de Refrigerantes, e só a letra colorida no Status. A cor lê a coluna "Gatilho de ..." decidida pelo
   motor, então nenhum mínimo é repetido na planilha. No SV ela fica em "Pontos acumulados do trimestre", porque o
   gatilho dele é o acumulado, não o mês.

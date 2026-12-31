@@ -648,6 +648,9 @@ button{background:none;border:0;cursor:pointer}
     // gerências continuam só com volume. Os pontos de cada mês seguem aparecendo, mas quem decide é a soma do
     // trimestre, sobre os mesmos 5 pilares da aba (com Missões Guiadas).
     gatilhoPontos: { SV: 45, RT: 20, BAND: 40 },
+    // Mês com mínimo próprio (31/12/2026): outubro foi apurado com 17 para o Consultor; novembro e dezembro usam o
+    // mínimo geral acima. Vale por cima do geral, inclusive do `ajustes.json`, que não tem mês. Leia por `minimoPontos`.
+    gatilhoPontosMes: { 10: { RT: 17 } },
     bonusConfronto: 5,
     premiadas: { SV: { Mista: 12, Segmentada: 2 }, RT: { Mista: 40, Segmentada: 10 } },
     cargos: ['SV', 'RT'],
@@ -768,6 +771,12 @@ button{background:none;border:0;cursor:pointer}
     const estado = atingido ? 'atingido' : podeSomar ? 'incompleto' : 'nao';
     return { minimo, valor, atingido, podeSomar, estado, texto: REGRAS.statusBand[estado],
              faltam: atingido ? 0 : minimo - valor };
+  }
+
+  /** Mínimo de pontos de um cargo num mês: o próprio do mês, se houver, ou o geral. */
+  function minimoPontos(cargo, mes) {
+    const doMes = (REGRAS.gatilhoPontosMes || {})[mes] || {};
+    return doMes[cargo] === undefined ? REGRAS.gatilhoPontos[cargo] : doMes[cargo];
   }
 
   // ───────────────────────── confrontos ─────────────────────────
@@ -1018,7 +1027,7 @@ button{background:none;border:0;cursor:pointer}
       // gatilho de pontos
       const acumulado = porMes.reduce((s, x) => s + x.pontosMes, 0);
       const valorGatilho = p.cargo === 'SV' ? acumulado : mesAtual.pontosMes;
-      const minimo = REGRAS.gatilhoPontos[p.cargo];
+      const minimo = minimoPontos(p.cargo, e.mesRef);
       const gatilhoPontos = { minimo, valor: valorGatilho, atingido: valorGatilho >= minimo };
 
       const r = {
@@ -1128,7 +1137,7 @@ button{background:none;border:0;cursor:pointer}
     return falhas;
   }
 
-  return { REGRAS, RECUSA_TROCA, calcular, calcPilar, faixaPontos, gatilhoBand, apurarConfrontos, trocarApuracaoDoMes,
+  return { REGRAS, RECUSA_TROCA, calcular, calcPilar, faixaPontos, gatilhoBand, minimoPontos, apurarConfrontos, trocarApuracaoDoMes,
            trocasDoSV, conferir, truncar1, fmtPct, fmtVolume };
 });
 </script>
@@ -3380,7 +3389,7 @@ const corDoStatus = () => {
   return [{ coluna: 'Status', texto: st.dentro, dxf: 'letraBateu' }, { coluna: 'Status', texto: st.fora, dxf: 'letraFora' },
           { coluna: 'Status', texto: st.nenhum, dxf: 'letraNao' }];
 };
-/** Marca as colunas do bloco preto da planilha (de "Pontos dos pilares" a "Posição oficial"). */
+/** Marca as colunas do bloco preto da planilha (cabeçalho de "Pontos dos pilares" a "Posição oficial"). */
 const blocoResultado = (cols) => cols.map((c) => Object.assign({ bloco: 'resultado' }, c));
 
 function colunasConsultor(c, pilares) {
@@ -3520,6 +3529,14 @@ const ABAS_FECHAMENTO = VISOES_FECHAMENTO.reduce((a, v) => a.concat(v.id === 'es
   ? [{ visao: v.id, canal: null, nome: v.aba }]
   : CANAIS_FECHAMENTO.map((canal) => ({ visao: v.id, canal, nome: `${v.aba} ${canal}` }))), []);
 
+/** Mínimo do Consultor em texto, com os meses que têm mínimo próprio: "20 no mês (outubro: 17)". */
+function textoMinimoConsultor() {
+  const R = MotorRegras();
+  const proprios = Object.keys(R.gatilhoPontosMes || {}).filter((m) => R.gatilhoPontosMes[m].RT !== undefined)
+    .map((m) => `${NOMES_MES[m]}: ${R.gatilhoPontosMes[m].RT}`);
+  return `${R.gatilhoPontos.RT} no mês${proprios.length ? ` (${proprios.join(', ')})` : ''}`;
+}
+
 /** Aba Contexto: de onde vieram os números e a advertência da prévia, para a planilha nunca circular sem contexto. */
 function contextoFechamento(c, cfg) {
   cfg = cfg || CONFIG;
@@ -3537,7 +3554,7 @@ function contextoFechamento(c, cfg) {
     ['% exibido', 'truncado em 1 casa, nunca arredondado (99,96% não vira 100,0%)'],
     ['Faixas de pontos', R.faixas.filter((f) => f.pontos > 0).map((f) => `${f.min}% = ${f.pontos} pts`).join(' · ')],
     ['Gatilho de volume', `${R.gatilhoVolumePct}% da categoria Refrigerantes (Consultor: o mês; SV: acumulado do trimestre)`],
-    ['Gatilho de pontos', `Consultor ${R.gatilhoPontos.RT} no mês · SV ${R.gatilhoPontos.SV} acumulados no trimestre`],
+    ['Gatilho de pontos', `Consultor ${Motor().minimoPontos('RT', c.mes)} em ${NOMES_MES[c.mes]} · SV ${R.gatilhoPontos.SV} acumulados no trimestre`],
     ['Bônus de confronto', `+${R.bonusConfronto} só para o SV vencedor, depois do fechamento do mês; as rotas da mesa não recebem (por isso a coluna da visão Consultor é sempre 0)`],
     ['Posição', 'oficial só para quem bate os dois gatilhos; nas outras linhas é apenas a ordem da tela, por pontos'],
     ['Cores', `verde = bateu o gatilho, vermelho = não bateu, sempre pela coluna do gatilho decidida pelo motor. Pontos: Consultor no `
@@ -3670,7 +3687,7 @@ const nomeAba = (s) => String(s).replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || 'P
 /*
  * Cores da planilha: as do painel. Cada pilar tem o cabeçalho na cor do grupo dele nas abas Rota e Supervisão (GCOL e
  * .g0 a .g5 do template; pilar fora da lista cai no roxo do g5) e as células num tom claro da mesma cor. O bloco de
- * "Pontos dos pilares" a "Posição oficial" é preto, com letra branca.
+ * "Pontos dos pilares" a "Posição oficial" tem só o cabeçalho preto; as células ficam brancas. Números centralizados.
  */
 const XLSX_PILAR = {
   'Sabores': { cab: '0F7A37', corpo: 'E6F4EA' },
@@ -3685,20 +3702,19 @@ const XLSX_FMT = { volume: 164, pct: 165, inteiro: 1 };
 /** Estilos da formatação condicional: `fundo` pinta a célula; sem ele, só a letra muda. */
 const XLSX_DXF = {
   bateu: { fundo: '0F7A37', cor: 'FFFFFF' }, naoBateu: { fundo: 'C4001F', cor: 'FFFFFF' },
-  letraBateu: { cor: '2ED15F' }, letraFora: { cor: 'FFC84A' }, letraNao: { cor: 'FF5A70' },
+  letraBateu: { cor: '0F7A37' }, letraFora: { cor: '9A6700' }, letraNao: { cor: 'C4001F' },
 };
 const XLSX_DXF_IDS = Object.keys(XLSX_DXF);
 
 /** Aparência de uma coluna: {cab, corpo}, cada um com fundo, cor da letra, borda e alinhamento. */
 function aparenciaXlsx(col, aba) {
   const cab = { fundo: 'E4002B', cor: 'FFFFFF', borda: 'FFFFFF', negrito: true, alinhar: 'center', quebra: true };
-  const corpo = { fundo: null, cor: '1A1A1A', borda: 'D9DCE3', alinhar: col.tipo in XLSX_FMT ? 'right' : 'left', quebra: !!aba.quebra };
+  const corpo = { fundo: null, cor: '1A1A1A', borda: 'D9DCE3', alinhar: col.tipo in XLSX_FMT ? 'center' : 'left', quebra: !!aba.quebra };
   if (col.grupo) {
     const p = XLSX_PILAR[col.grupo] || XLSX_PILAR_EXTRA;
     cab.fundo = p.cab; cab.cor = p.corCab || 'FFFFFF'; corpo.fundo = p.corpo;
   } else if (col.bloco === 'resultado') {
-    cab.fundo = '000000'; cab.borda = '4A4D55';
-    Object.assign(corpo, { fundo: '000000', cor: 'FFFFFF', borda: '4A4D55', alinhar: 'center' });
+    cab.fundo = '000000'; cab.borda = '4A4D55'; corpo.alinhar = 'center';
   }
   return { cab, corpo };
 }
@@ -3842,7 +3858,7 @@ if (typeof module === 'object' && module.exports) {
                      listaDeMeses, etiquetaProvisorio, textoProvisorioCurto, textoProvisorioJunto,
                      mesesProvisorios, rotuloProvisorio, textoRodapeProvisorio, linhasDoPilarIncompleto,
                      pilaresDaConsulta, dadosDoFechado, ordemPainel, posicoesDeTela, consultaFechamento, estratDoFechado,
-                     tabelaFechamento, filtrarFechamento, contextoFechamento, abasFechamento, nomeArquivoFechamento,
+                     tabelaFechamento, filtrarFechamento, textoMinimoConsultor, contextoFechamento, abasFechamento, nomeArquivoFechamento,
                      VISOES_FECHAMENTO, ABAS_FECHAMENTO, planilhaXlsx, zipStored, crc32, colunaXlsx, nomeAba,
                      SEGMENTOS, OPCOES_SEGMENTACAO, SEM_SV, valorSeg, deValorSeg, rotuloSeg, validarCanalRota, linhasSegmentacao,
                      svsDaSegmentacao, buscarSVs, rotasDoFiltro, canalDaMesa, aplicarNaMesa, restaurarPadrao, pendenciasSegmentacao,
@@ -4046,7 +4062,7 @@ const incompleto = (r)=> r.cargo==='SV' && r.acumuladoIncompleto && r.acumuladoI
 const provisorio = (r)=> r.cargo==='SV' && r.acumuladoProvisorio && r.acumuladoProvisorio.length>0;
 function statusDe(r){
   if(incompleto(r)) return { pill:`<span class="pill no">-</span>`, cls:'', micro:`Acumulado incompleto: falta ${r.acumuladoIncompleto.map(m=>MESES[m].toLowerCase()).join(', ')}` };
-  const vol = r.volume.atingido, lim = R.premiadas[r.cargo][r.canal], min = R.gatilhoPontos[r.cargo];
+  const vol = r.volume.atingido, lim = R.premiadas[r.cargo][r.canal], min = r.gatilhoPontos.minimo;
   if(!vol) return { pill:`<span class="pill no">-</span>`, cls:'', micro: r.volume.pct===null ? 'Refrigerantes sem dado para calcular' : `Refrigerantes em ${r.volume.pctTexto}: precisa de ${R.gatilhoVolumePct}%` };
   /* quem não bate o gatilho de pontos com um mês provisório não leva '-': o '-' diria que a pessoa não fez. O selo é
      do motor (R.status.incompleto) e quem JÁ bate o gatilho mantém a posição oficial, porque o que falta só soma. */
@@ -4226,7 +4242,7 @@ function renderSup(){
 $('spbtns').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(!b||b.disabled) return; SPAG.n=+b.dataset.p; renderSup(); });
 $('srows').addEventListener('click',e=>{ const b=e.target.closest('button[data-sv]'); if(!b) return; st.sv=b.dataset.sv; st.gc='Todas'; st.pag=1; st.sel=null; popularFiltros(); setTab('detalhe'); });
 function renderRanking(){
-  const pil = ordemTela(pilaresDo(st.canal)), lim = R.premiadas.RT[st.canal], min = R.gatilhoPontos.RT;
+  const pil = ordemTela(pilaresDo(st.canal)), lim = R.premiadas.RT[st.canal], min = M.minimoPontos('RT', MES);
   cabecalho(pil, lim, min, 'Rota', 'thead', RTS.filter(p=>p.canal===st.canal));
   PAGE = capac('rows');
   const f = filtrada();
@@ -4685,7 +4701,7 @@ const SEC = [
  { id:'gatilhos', t:'Gatilhos e status', html:()=>`<h2>Gatilhos e status</h2><div class="sub">Dois gatilhos precisam ser batidos para a rota entrar no ranking e na premiação.</div>
   ${T(['Gatilho','Consultor (Rota)','Supervisor'],[
     [`Volume: Refrigerantes em ${pctTxt(R.gatilhoVolumePct)}% ou mais`,'% do mês vigente','% acumulado do trimestre'],
-    ['Pontos',`${R.gatilhoPontos.RT} no mês (zera todo mês)`,`${R.gatilhoPontos.SV} no trimestre (acumulado)`]])}
+    ['Pontos',`${textoMinimoConsultor()}, zera todo mês`,`${R.gatilhoPontos.SV} no trimestre (acumulado)`]])}
   <p>Os pontos aparecem sempre, pilar a pilar e no total. Sem o gatilho de volume eles não valem: o status fica <b>-</b> e a rota fica fora do ranking e da premiação.</p>
   <h3>Como o status é definido</h3>
   ${T(['Situação','Status'],[
@@ -4716,7 +4732,7 @@ const SEC = [
     return `<h2>Pilares de ${MESES[MES].toLowerCase()}</h2><div class="sub">Iguais para Supervisor e Consultor. A coluna da base mostra de onde cada número vem.</div>
   ${T(['Pilar','Mista','Segmentada','Coluna na base SAP'], nomes.map(n=>[esc(n.replace('Volume ','')), pos('Mista',n), pos('Segmentada',n), fonte(n)]))}
   <p>Só os pilares de volume valem em confronto (todos, menos Missões Guiadas).</p>`; } },
- { id:'premiacao', t:'Premiação', html:()=>`<h2>Premiação dos Consultores</h2><div class="sub">Mensal (out, nov e dez). Exige ${R.gatilhoPontos.RT} pontos no mês e o gatilho de volume.</div>
+ { id:'premiacao', t:'Premiação', html:()=>`<h2>Premiação dos Consultores</h2><div class="sub">Mensal (out, nov e dez). Mínimo de pontos: ${textoMinimoConsultor()}. Exige também o gatilho de volume.</div>
   ${T(['Canal','Premiados','Prêmio'],[['Mista',`1º ao ${R.premiadas.RT.Mista}º do ranking`,'R$ 1.000 em produtos (cada)'],['Segmentada',`1º ao ${R.premiadas.RT.Segmentada}º do ranking`,'R$ 1.000 em produtos (cada)']])}
   <p>Supervisores: ranking do trimestre, mínimo de ${R.gatilhoPontos.SV} pontos, ${R.premiadas.SV.Mista} posições na Mista e ${R.premiadas.SV.Segmentada} na Segmentada. A aba Supervisão usa como meta e realizado do Supervisor a soma das rotas da mesa que têm canal, dos dois canais, medidas nos pilares do canal do SV. <span class="pend">⚠️ canal do SV: falta a confirmação do Back Office/IM (documento de regras v3.6, pendência 7)</span> As rotas sem canal ainda ficam fora dessa soma: a decisão de 30/10/2026 de incluí-las tem implementação pendente (pendência 9).</p>` },
  { id:'dados', t:'Dados e alertas', html:()=>{

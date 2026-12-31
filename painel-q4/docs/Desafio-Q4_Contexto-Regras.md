@@ -1,4 +1,8 @@
-# Desafio Q4 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v5.3 (24/12/2026)
+# Desafio Q4 2026 — Regras do incentivo (Coca-Cola Bandeirantes) — v5.4 (31/12/2026)
+
+**v5.4:** **o mínimo do Consultor em outubro é 17**; em novembro e dezembro, 20 (confirmado em 31/12/2026; seção 3). O
+painel aplicava o 20 também em outubro na consulta e na exportação do fechamento. Agora o mínimo é o do mês apurado.
+Pontos, % e SV não mudam; em outubro mudam só status e posição de Consultor com 17 a 19 pontos e gatilho de volume.
 
 **v5.3:** **Missões Guiadas contam a compra do cliente elegível que está fora do cadastro ativo** (decisão da Karen em
 24/12/2026; seção 4), na rota da chave da meta, como no portal e no SAC. Sem compra, o par continua ignorado, com
@@ -248,7 +252,7 @@ v3.6: a Rota não recebe o +5.
 | Cargo | Gatilho de pontos | Período |
 |---|---|---|
 | SV | 45 pontos | Trimestral (out, nov, dez), **acumulado** |
-| Consultor (RT) | 20 pontos | **Mensal**; a pontuação zera todo mês |
+| Consultor (RT) | 20 pontos (**outubro: 17**) | **Mensal**; a pontuação zera todo mês |
 | **Band (Estratégicos)** | **40 pontos** | Trimestral (out, nov, dez), **acumulado** |
 
 - **Mínimo do Consultor = 20 pontos no mês** (decisão informada pela Karen em 08/12/2026, em vigor desde
@@ -261,7 +265,8 @@ v3.6: a Rota não recebe o +5.
   | 29/10 a 24/11/2026 | 17 pontos | gerência de planejamento e IM (documento de regras v3.6) |
   | desde 24/11/2026 | **20 pontos** | informada pela Karen em 08/12/2026 (`ajustes.json`, commit "Ajuste de pontuação Min 20") |
 
-  **Outubro foi apurado com 17** — um status de outubro que não bate com o critério de hoje se explica por aí.
+  **Outubro vale com 17** no mês inteiro, também na consulta e na exportação do fechamento (confirmado em 31/12/2026):
+  é o mínimo próprio do mês, `REGRAS.gatilhoPontosMes`, que vale por cima do geral e do `ajustes.json`.
   Novembro e dezembro valem com **20**. O valor **não é escrito na lógica nem na tela**: é o padrão do motor
   (`REGRAS.gatilhoPontos.RT`, 20 desde 08/12/2026), que o `ajustes.json` publicado e o campo **"Mínimo da Rota"** da
   Administração podem sobrepor. Ter o valor no motor é o que impede o painel de cair para outro mínimo em silêncio

@@ -45,6 +45,9 @@
     // gerências continuam só com volume. Os pontos de cada mês seguem aparecendo, mas quem decide é a soma do
     // trimestre, sobre os mesmos 5 pilares da aba (com Missões Guiadas).
     gatilhoPontos: { SV: 45, RT: 20, BAND: 40 },
+    // Mês com mínimo próprio (31/12/2026): outubro foi apurado com 17 para o Consultor; novembro e dezembro usam o
+    // mínimo geral acima. Vale por cima do geral, inclusive do `ajustes.json`, que não tem mês. Leia por `minimoPontos`.
+    gatilhoPontosMes: { 10: { RT: 17 } },
     bonusConfronto: 5,
     premiadas: { SV: { Mista: 12, Segmentada: 2 }, RT: { Mista: 40, Segmentada: 10 } },
     cargos: ['SV', 'RT'],
@@ -165,6 +168,12 @@
     const estado = atingido ? 'atingido' : podeSomar ? 'incompleto' : 'nao';
     return { minimo, valor, atingido, podeSomar, estado, texto: REGRAS.statusBand[estado],
              faltam: atingido ? 0 : minimo - valor };
+  }
+
+  /** Mínimo de pontos de um cargo num mês: o próprio do mês, se houver, ou o geral. */
+  function minimoPontos(cargo, mes) {
+    const doMes = (REGRAS.gatilhoPontosMes || {})[mes] || {};
+    return doMes[cargo] === undefined ? REGRAS.gatilhoPontos[cargo] : doMes[cargo];
   }
 
   // ───────────────────────── confrontos ─────────────────────────
@@ -415,7 +424,7 @@
       // gatilho de pontos
       const acumulado = porMes.reduce((s, x) => s + x.pontosMes, 0);
       const valorGatilho = p.cargo === 'SV' ? acumulado : mesAtual.pontosMes;
-      const minimo = REGRAS.gatilhoPontos[p.cargo];
+      const minimo = minimoPontos(p.cargo, e.mesRef);
       const gatilhoPontos = { minimo, valor: valorGatilho, atingido: valorGatilho >= minimo };
 
       const r = {
@@ -525,6 +534,6 @@
     return falhas;
   }
 
-  return { REGRAS, RECUSA_TROCA, calcular, calcPilar, faixaPontos, gatilhoBand, apurarConfrontos, trocarApuracaoDoMes,
+  return { REGRAS, RECUSA_TROCA, calcular, calcPilar, faixaPontos, gatilhoBand, minimoPontos, apurarConfrontos, trocarApuracaoDoMes,
            trocasDoSV, conferir, truncar1, fmtPct, fmtVolume };
 });

@@ -2246,7 +2246,7 @@ const corDoStatus = () => {
   return [{ coluna: 'Status', texto: st.dentro, dxf: 'letraBateu' }, { coluna: 'Status', texto: st.fora, dxf: 'letraFora' },
           { coluna: 'Status', texto: st.nenhum, dxf: 'letraNao' }];
 };
-/** Marca as colunas do bloco preto da planilha (de "Pontos dos pilares" a "Posição oficial"). */
+/** Marca as colunas do bloco preto da planilha (cabeçalho de "Pontos dos pilares" a "Posição oficial"). */
 const blocoResultado = (cols) => cols.map((c) => Object.assign({ bloco: 'resultado' }, c));
 
 function colunasConsultor(c, pilares) {
@@ -2386,6 +2386,14 @@ const ABAS_FECHAMENTO = VISOES_FECHAMENTO.reduce((a, v) => a.concat(v.id === 'es
   ? [{ visao: v.id, canal: null, nome: v.aba }]
   : CANAIS_FECHAMENTO.map((canal) => ({ visao: v.id, canal, nome: `${v.aba} ${canal}` }))), []);
 
+/** Mínimo do Consultor em texto, com os meses que têm mínimo próprio: "20 no mês (outubro: 17)". */
+function textoMinimoConsultor() {
+  const R = MotorRegras();
+  const proprios = Object.keys(R.gatilhoPontosMes || {}).filter((m) => R.gatilhoPontosMes[m].RT !== undefined)
+    .map((m) => `${NOMES_MES[m]}: ${R.gatilhoPontosMes[m].RT}`);
+  return `${R.gatilhoPontos.RT} no mês${proprios.length ? ` (${proprios.join(', ')})` : ''}`;
+}
+
 /** Aba Contexto: de onde vieram os números e a advertência da prévia, para a planilha nunca circular sem contexto. */
 function contextoFechamento(c, cfg) {
   cfg = cfg || CONFIG;
@@ -2403,7 +2411,7 @@ function contextoFechamento(c, cfg) {
     ['% exibido', 'truncado em 1 casa, nunca arredondado (99,96% não vira 100,0%)'],
     ['Faixas de pontos', R.faixas.filter((f) => f.pontos > 0).map((f) => `${f.min}% = ${f.pontos} pts`).join(' · ')],
     ['Gatilho de volume', `${R.gatilhoVolumePct}% da categoria Refrigerantes (Consultor: o mês; SV: acumulado do trimestre)`],
-    ['Gatilho de pontos', `Consultor ${R.gatilhoPontos.RT} no mês · SV ${R.gatilhoPontos.SV} acumulados no trimestre`],
+    ['Gatilho de pontos', `Consultor ${Motor().minimoPontos('RT', c.mes)} em ${NOMES_MES[c.mes]} · SV ${R.gatilhoPontos.SV} acumulados no trimestre`],
     ['Bônus de confronto', `+${R.bonusConfronto} só para o SV vencedor, depois do fechamento do mês; as rotas da mesa não recebem (por isso a coluna da visão Consultor é sempre 0)`],
     ['Posição', 'oficial só para quem bate os dois gatilhos; nas outras linhas é apenas a ordem da tela, por pontos'],
     ['Cores', `verde = bateu o gatilho, vermelho = não bateu, sempre pela coluna do gatilho decidida pelo motor. Pontos: Consultor no `
@@ -2536,7 +2544,7 @@ const nomeAba = (s) => String(s).replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || 'P
 /*
  * Cores da planilha: as do painel. Cada pilar tem o cabeçalho na cor do grupo dele nas abas Rota e Supervisão (GCOL e
  * .g0 a .g5 do template; pilar fora da lista cai no roxo do g5) e as células num tom claro da mesma cor. O bloco de
- * "Pontos dos pilares" a "Posição oficial" é preto, com letra branca.
+ * "Pontos dos pilares" a "Posição oficial" tem só o cabeçalho preto; as células ficam brancas. Números centralizados.
  */
 const XLSX_PILAR = {
   'Sabores': { cab: '0F7A37', corpo: 'E6F4EA' },
@@ -2551,20 +2559,19 @@ const XLSX_FMT = { volume: 164, pct: 165, inteiro: 1 };
 /** Estilos da formatação condicional: `fundo` pinta a célula; sem ele, só a letra muda. */
 const XLSX_DXF = {
   bateu: { fundo: '0F7A37', cor: 'FFFFFF' }, naoBateu: { fundo: 'C4001F', cor: 'FFFFFF' },
-  letraBateu: { cor: '2ED15F' }, letraFora: { cor: 'FFC84A' }, letraNao: { cor: 'FF5A70' },
+  letraBateu: { cor: '0F7A37' }, letraFora: { cor: '9A6700' }, letraNao: { cor: 'C4001F' },
 };
 const XLSX_DXF_IDS = Object.keys(XLSX_DXF);
 
 /** Aparência de uma coluna: {cab, corpo}, cada um com fundo, cor da letra, borda e alinhamento. */
 function aparenciaXlsx(col, aba) {
   const cab = { fundo: 'E4002B', cor: 'FFFFFF', borda: 'FFFFFF', negrito: true, alinhar: 'center', quebra: true };
-  const corpo = { fundo: null, cor: '1A1A1A', borda: 'D9DCE3', alinhar: col.tipo in XLSX_FMT ? 'right' : 'left', quebra: !!aba.quebra };
+  const corpo = { fundo: null, cor: '1A1A1A', borda: 'D9DCE3', alinhar: col.tipo in XLSX_FMT ? 'center' : 'left', quebra: !!aba.quebra };
   if (col.grupo) {
     const p = XLSX_PILAR[col.grupo] || XLSX_PILAR_EXTRA;
     cab.fundo = p.cab; cab.cor = p.corCab || 'FFFFFF'; corpo.fundo = p.corpo;
   } else if (col.bloco === 'resultado') {
-    cab.fundo = '000000'; cab.borda = '4A4D55';
-    Object.assign(corpo, { fundo: '000000', cor: 'FFFFFF', borda: '4A4D55', alinhar: 'center' });
+    cab.fundo = '000000'; cab.borda = '4A4D55'; corpo.alinhar = 'center';
   }
   return { cab, corpo };
 }
@@ -2708,7 +2715,7 @@ if (typeof module === 'object' && module.exports) {
                      listaDeMeses, etiquetaProvisorio, textoProvisorioCurto, textoProvisorioJunto,
                      mesesProvisorios, rotuloProvisorio, textoRodapeProvisorio, linhasDoPilarIncompleto,
                      pilaresDaConsulta, dadosDoFechado, ordemPainel, posicoesDeTela, consultaFechamento, estratDoFechado,
-                     tabelaFechamento, filtrarFechamento, contextoFechamento, abasFechamento, nomeArquivoFechamento,
+                     tabelaFechamento, filtrarFechamento, textoMinimoConsultor, contextoFechamento, abasFechamento, nomeArquivoFechamento,
                      VISOES_FECHAMENTO, ABAS_FECHAMENTO, planilhaXlsx, zipStored, crc32, colunaXlsx, nomeAba,
                      SEGMENTOS, OPCOES_SEGMENTACAO, SEM_SV, valorSeg, deValorSeg, rotuloSeg, validarCanalRota, linhasSegmentacao,
                      svsDaSegmentacao, buscarSVs, rotasDoFiltro, canalDaMesa, aplicarNaMesa, restaurarPadrao, pendenciasSegmentacao,
